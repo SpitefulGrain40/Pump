@@ -5,6 +5,7 @@ import { useUserProfile } from '../hooks/useUserProfile';
 import { useWorkoutSchedule } from '../hooks/useWorkoutLogs';
 import { format, addDays, subDays, isToday } from 'date-fns';
 import MealLogger from './MealLogger';
+import CalorieBalance from './garmin/CalorieBalance';
 import { round1 } from '../utils/foodLibrary';
 
 export default function Nutrition() {
@@ -103,6 +104,7 @@ export default function Nutrition() {
               style={{ width: `${Math.min((dayTotals.calories / calorieTarget) * 100, 100)}%` }}
             />
           </div>
+          <CalorieBalance date={selectedDate} eaten={dayTotals.calories} />
         </div>
 
         <div className="bg-surface rounded-xl p-4">

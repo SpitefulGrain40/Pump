@@ -60,6 +60,23 @@ export function weekSummary({ days, todayStr, eatenFor, overrides = {}, minEaten
   return { rows, average, counted: counted.length };
 }
 
+// One day's burn against what was eaten, or null if Garmin has nothing for it.
+// A deficit is only given when there is food logged and the burn is meaningful:
+// a finished day, or today's figure "so far".
+export function dayBalance({ days, date, todayStr, eaten }) {
+  const day = days.find((d) => d.date === date);
+  if (!day?.hasData) return null;
+  let state = 'partial';
+  if (date === todayStr) state = 'today';
+  else if (isFinishedDay(day, todayStr)) state = 'finished';
+  return {
+    burned: day.total,
+    deficit: eaten > 0 && state !== 'partial' ? Math.round(day.total - eaten) : null,
+    state,
+    likely: state === 'today' ? todayOutlook(day, days, todayStr).likely : null,
+  };
+}
+
 export function isOnTarget(deficit, target, intent) {
   if (intent === 'maintain' || !intent) return Math.abs(deficit - target) <= MAINTAIN_TOLERANCE;
   if (intent === 'bulk') return deficit <= target;

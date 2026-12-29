@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { deficitTargetFor, isFinishedDay, todayOutlook, weekSummary, isOnTarget, summariseForCoach } from './energy';
+import { deficitTargetFor, isFinishedDay, todayOutlook, weekSummary, isOnTarget, summariseForCoach, dayBalance } from './energy';
 
 const nextMidnight = (date) => new Date(Date.parse(date) + 864e5).toISOString().slice(0, 10) + 'T00:00:00.0';
 const day = (date, total = 2900, extra = {}) =>
@@ -86,5 +86,26 @@ describe('summariseForCoach', () => {
     expect(out.days[1].completeDay).toBe(false);
     expect(out.lastUpdated).toBeNull();
     expect(out.sessions).toEqual([{ date: '2026-12-09', type: 'hiit', minutes: 30, calories: 300, avgHr: 130 }]);
+  });
+});
+
+describe('dayBalance', () => {
+  const days = [day('2026-12-08'), day('2026-12-09', 2943),
+    day(TODAY, 2257, { resting: 1759, coveredHours: 17, asOf: '2026-12-10T17:14:00.0' })];
+  const balance = (date, eaten, list = days) => dayBalance({ days: list, date, todayStr: TODAY, eaten });
+
+  it('compares a finished day with its total burn', () => {
+    expect(balance('2026-12-09', 2300)).toEqual({ burned: 2943, deficit: 643, state: 'finished', likely: null });
+  });
+  it('shows today so far, with the likely total', () => {
+    expect(balance(TODAY, 1600)).toEqual({ burned: 2257, deficit: 657, state: 'today', likely: 2898 });
+  });
+  it('gives no verdict without food or on a part-synced day', () => {
+    expect(balance('2026-12-09', 0).deficit).toBeNull();
+    const part = [day('2026-12-09', 1800, { coveredHours: 14 })];
+    expect(balance('2026-12-09', 2000, part)).toMatchObject({ state: 'partial', deficit: null });
+  });
+  it('returns nothing for a day Garmin has no data for', () => {
+    expect(balance('2026-11-01', 2000)).toBeNull();
   });
 });
