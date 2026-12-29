@@ -1,0 +1,20 @@
+name = "pump-reminders"
+main = "index.js"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+# The public half of the push signing key. The private half is a secret.
+[vars]
+VAPID_PUBLIC_KEY = "BLbR_ozTEAqXObufGrZmB1aHbW5bhr12VFeqM3z05iPTW8WNhXij0hjtXINlVh89FKLEUWKyTAWihZdQZJJgeMI"
+
+[[durable_objects.bindings]]
+name = "DEVICES"
+class_name = "ReminderDevice"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["ReminderDevice"]
+
+# Requests carry push addresses: keep request logging off.
+[observability]
+enabled = false

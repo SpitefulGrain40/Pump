@@ -1,5 +1,6 @@
 import { useLocalStorageArray } from './useLocalStorage';
 import { createMealLog } from '../utils/dataSchemas';
+import { reportMealLogged } from '../services/reminders';
 import { format, parseISO, isToday } from 'date-fns';
 
 // Round to 1 decimal place — fixes float artifacts like 10.00000000000002
@@ -11,6 +12,8 @@ export function useNutritionLogs() {
   const logMeal = (items, totals, photoAnalyzed = false, date = null) => {
     const meal = createMealLog(items, totals, photoAnalyzed, date);
     add(meal);
+    // A backdated entry says nothing about whether the current meal is done.
+    if (!date) reportMealLogged();
     return meal;
   };
 

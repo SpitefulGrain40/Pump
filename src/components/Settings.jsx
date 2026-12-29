@@ -1,8 +1,9 @@
 import { useState, useRef } from 'react';
 import {
   User, Bot, Database, Info, ChevronRight, Check, Loader2,
-  Download, Upload, Trash2, ExternalLink, Eye, EyeOff, Activity
+  Download, Upload, Trash2, ExternalLink, Eye, EyeOff, Activity, Bell
 } from 'lucide-react';
+import ReminderSettings from './ReminderSettings';
 import GarminSettings from './garmin/GarminSettings';
 import { useSettings, useBackup } from '../hooks/useSettings';
 import { useUserProfile } from '../hooks/useUserProfile';
@@ -81,8 +82,8 @@ export default function Settings() {
     }
   };
 
-  const handleClearData = () => {
-    clearAllData();
+  const handleClearData = async () => {
+    await clearAllData();
     window.location.reload();
   };
 
@@ -334,6 +335,17 @@ export default function Settings() {
             />
           </div>
         </div>
+      </Section>
+
+      {/* Reminders Section */}
+      <Section
+        icon={Bell}
+        title="Food reminders"
+        description="A nudge to log your meals"
+        isOpen={activeSection === 'reminders'}
+        onToggle={() => setActiveSection(activeSection === 'reminders' ? null : 'reminders')}
+      >
+        <ReminderSettings />
       </Section>
 
       {/* Garmin Section */}
