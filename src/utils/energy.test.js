@@ -1,8 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import { deficitTargetFor, isFinishedDay, todayOutlook, weekSummary, isOnTarget, summariseForCoach } from './energy';
 
+const nextMidnight = (date) => new Date(Date.parse(date) + 864e5).toISOString().slice(0, 10) + 'T00:00:00.0';
 const day = (date, total = 2900, extra = {}) =>
-  ({ date, resting: 2400, active: total - 2400, total, coveredHours: 24, hasData: true, asOf: null, ...extra });
+  ({ date, resting: 2400, active: total - 2400, total, coveredHours: 24, hasData: true, asOf: nextMidnight(date), ...extra });
 const TODAY = '2026-12-10';
 
 describe('deficitTargetFor', () => {
@@ -20,6 +21,8 @@ describe('isFinishedDay', () => {
     expect(isFinishedDay(day(TODAY), TODAY)).toBe(false);
     expect(isFinishedDay(day('2026-12-09', 2000, { coveredHours: 17 }), TODAY)).toBe(false);
     expect(isFinishedDay(day('2026-12-09', 2900, { hasData: false }), TODAY)).toBe(false);
+    // Claims a whole day, but the watch last synced that evening.
+    expect(isFinishedDay(day('2026-12-09', 2900, { asOf: '2026-12-09T18:00:00.0' }), TODAY)).toBe(false);
   });
 });
 
@@ -46,10 +49,18 @@ describe('weekSummary', () => {
     expect(out.average).toBe(422); // (643 + 200) / 2
     expect(out.counted).toBe(2);
   });
-  it('leaves excluded days out of the average', () => {
-    const out = weekSummary({ days, todayStr: TODAY, eatenFor: (d) => eaten[d] ?? 0, excluded: ['2026-12-07'] });
+  it('leaves days the user turned off out of the average', () => {
+    const out = weekSummary({ days, todayStr: TODAY, eatenFor: (d) => eaten[d] ?? 0, overrides: { '2026-12-07': false } });
     expect(out.average).toBe(643);
-    expect(out.rows.find((r) => r.date === '2026-12-07').excluded).toBe(true);
+    expect(out.rows.find((r) => r.date === '2026-12-07').counts).toBe(false);
+  });
+  it('does not count a part-logged day unless the user turns it on', () => {
+    const part = { ...eaten, '2026-12-07': 350 };
+    const args = { days, todayStr: TODAY, eatenFor: (d) => part[d] ?? 0, minEaten: 1150 };
+    const out = weekSummary(args);
+    expect(out.average).toBe(643);
+    expect(out.rows.find((r) => r.date === '2026-12-07')).toMatchObject({ partial: true, counts: false });
+    expect(weekSummary({ ...args, overrides: { '2026-12-07': true } }).counted).toBe(2);
   });
   it('has no average when nothing counts', () => {
     expect(weekSummary({ days, todayStr: TODAY, eatenFor: () => 0 }).average).toBeNull();
@@ -73,6 +84,7 @@ describe('summariseForCoach', () => {
       activities: [{ id: 1, type: 'hiit', start: '2026-12-09 10:00:00', durationSec: 1800, calories: 300, avgHr: 130 }] }, 7, TODAY);
     expect(out.days.map((d) => d.date)).toEqual(['2026-12-09', TODAY]);
     expect(out.days[1].completeDay).toBe(false);
+    expect(out.lastUpdated).toBeNull();
     expect(out.sessions).toEqual([{ date: '2026-12-09', type: 'hiit', minutes: 30, calories: 300, avgHr: 130 }]);
   });
 });

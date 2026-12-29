@@ -8,8 +8,8 @@ import {
 export const GARMIN_ERRORS = {
   key_rejected: 'Garmin rejected your key. It may have expired: create a new one and paste it in Settings.',
   rate_limited: 'Garmin asked us to slow down. Try again in a few minutes.',
-  offline: "Couldn't connect. Showing the last data received.",
-  garmin_unavailable: "Garmin isn't responding. Showing the last data received.",
+  offline: "Couldn't connect. Anything shown is from the last successful update.",
+  garmin_unavailable: "Garmin isn't responding. Anything shown is from the last successful update.",
 };
 
 export function useGarmin() {
@@ -20,8 +20,11 @@ export function useGarmin() {
 
   const refresh = async () => {
     setIsLoading(true);
-    await refreshGarmin({ force: true });
-    setIsLoading(false);
+    try {
+      await refreshGarmin({ force: true });
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   return {

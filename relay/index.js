@@ -96,7 +96,8 @@ export default {
 
       return Response.json({
         days: (JSON.parse(daily).data ?? []).map(toDay),
-        activities: JSON.parse(activities).map(toActivity),
+        // An activity without a start time can't be placed on a day.
+        activities: JSON.parse(activities).filter((a) => a.startTimeLocal).map(toActivity),
       }, { headers });
     } catch (e) {
       const failure = e instanceof Failure ? e : new Failure(502, 'garmin_unavailable');

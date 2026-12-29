@@ -12,8 +12,8 @@ const balance = (n) => (n < 0 ? `${kcal(-n)} surplus` : `${kcal(n)} deficit`);
 export default function WeekEnergyCard() {
   const { data, error } = useGarmin();
   const { getDailyTotals } = useNutritionLogs();
-  const { profile } = useUserProfile();
-  const [excluded, setExcluded] = useLocalStorage('pump-energy-excluded', []);
+  const { profile, getCalorieTarget } = useUserProfile();
+  const [overrides, setOverrides] = useLocalStorage('pump-energy-overrides', {});
 
   const intent = profile.goal?.intent;
   const target = deficitTargetFor(profile);
@@ -21,27 +21,29 @@ export default function WeekEnergyCard() {
     days: data?.days ?? [],
     todayStr: format(new Date(), 'yyyy-MM-dd'),
     eatenFor: (date) => getDailyTotals(parseISO(date)).calories,
-    excluded,
+    overrides,
+    // Under half the food target looks like a day that wasn't fully logged.
+    minEaten: (getCalorieTarget() || 2000) / 2,
   });
 
-  const toggle = (date) =>
-    setExcluded((list) => (list.includes(date) ? list.filter((d) => d !== date) : [...list, date]));
+  const toggle = (row) => setOverrides((current) => ({ ...current, [row.date]: !row.counts }));
 
   return (
     <div className="bg-surface-light rounded-xl p-4">
       <h3 className="font-medium mb-1">Energy: last 7 finished days</h3>
-      <p className="text-xs text-text-muted mb-3">Target: {balance(target)} a day. Tap a day to leave it out.</p>
+      <p className="text-xs text-text-muted mb-3">Target: {balance(target)} a day. Tap a day to count it or leave it out.</p>
 
       {rows.length === 0 && <p className="text-sm text-text-muted">No finished days from Garmin yet.</p>}
       {rows.map((r) => (
         <button
           key={r.date}
-          onClick={() => r.logged && toggle(r.date)}
-          className={`w-full flex items-center justify-between gap-2 py-2 border-b border-border last:border-0 text-left ${r.excluded ? 'opacity-40' : ''}`}
+          onClick={() => r.logged && toggle(r)}
+          className={`w-full flex items-center justify-between gap-2 py-2 border-b border-border last:border-0 text-left ${r.logged && !r.counts ? 'opacity-40' : ''}`}
         >
           <span className="text-sm w-16 shrink-0">{format(parseISO(r.date), 'EEE d')}</span>
           <span className="text-xs text-text-muted flex-1">
             {kcal(r.burned)} burned · {r.logged ? `${kcal(r.eaten)} eaten` : 'no food logged'}
+            {r.partial && !r.counts ? ' (part logged?)' : ''}
           </span>
           {r.logged && (
             <span className={`text-sm font-medium ${isOnTarget(r.deficit, target, intent) ? 'text-accent' : 'text-warning'}`}>

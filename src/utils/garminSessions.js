@@ -18,19 +18,39 @@ export function typeLabel(type) {
 const startMs = (a) => new Date(a.start.replace(' ', 'T')).getTime();
 const endMs = (a) => startMs(a) + a.durationSec * 1000;
 
-// Each finished Pump log is attached to at most one strength session on its date.
+// Each finished Pump log is shown under at most one strength session on its date.
+// Closest pairs are matched one-to-one first, so two late finishes can't both
+// land on the later session. A log left over joins a session only if it was
+// finished while that session was still being recorded.
 export function matchLogsToActivities(activities, logs) {
-  const matches = new Map();
+  const pairs = [];
   for (const log of logs) {
     if (!log.completedAt) continue;
-    const sameDay = activities.filter((a) => a.type.includes('strength') && a.start.slice(0, 10) === log.date);
-    if (sameDay.length === 0) continue;
     const at = new Date(log.completedAt).getTime();
-    const distance = (a) => (at >= startMs(a) && at <= endMs(a) + MATCH_GRACE_MS
-      ? Math.abs(at - endMs(a))
-      : Math.abs(at - endMs(a)) + 864e5);
-    const best = sameDay.reduce((a, b) => (distance(b) < distance(a) ? b : a));
-    matches.set(best.id, [...(matches.get(best.id) ?? []), log]);
+    for (const a of activities) {
+      if (!a.type.includes('strength') || a.start.slice(0, 10) !== log.date) continue;
+      const near = at >= startMs(a) && at <= endMs(a) + MATCH_GRACE_MS;
+      pairs.push({
+        log,
+        activity: a,
+        score: Math.abs(at - endMs(a)) + (near ? 0 : 864e5),
+        during: at >= startMs(a) && at <= endMs(a),
+      });
+    }
+  }
+  pairs.sort((x, y) => x.score - y.score);
+
+  const matches = new Map();
+  const placed = new Set();
+  for (const { log, activity } of pairs) {
+    if (placed.has(log) || matches.has(activity.id)) continue;
+    matches.set(activity.id, [log]);
+    placed.add(log);
+  }
+  for (const { log, activity, during } of pairs) {
+    if (placed.has(log) || !during) continue;
+    matches.get(activity.id).push(log);
+    placed.add(log);
   }
   return matches;
 }

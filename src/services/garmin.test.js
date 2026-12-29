@@ -56,6 +56,31 @@ describe('refreshGarmin', () => {
     await refreshGarmin({ fetchImpl: respond({ error: 'key_rejected' }, 401), force: true });
     expect(readCache()).toMatchObject({ days: ok.days, error: 'key_rejected' });
   });
+  it('backs off after a failure instead of calling on every app switch', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 11, 29, 12, 0));
+    saveSettings({ apiKey: 'k' });
+    const limited = respond({ error: 'rate_limited' }, 429);
+    await refreshGarmin({ fetchImpl: limited });
+    await refreshGarmin({ fetchImpl: limited });
+    vi.setSystemTime(new Date(2026, 11, 29, 12, 10));
+    await refreshGarmin({ fetchImpl: limited });
+    expect(limited).toHaveBeenCalledTimes(1);
+    vi.setSystemTime(new Date(2026, 11, 29, 12, 20));
+    await refreshGarmin({ fetchImpl: limited });
+    expect(limited).toHaveBeenCalledTimes(2);
+  });
+  it('never retries a rejected key by itself', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    saveSettings({ apiKey: 'bad' });
+    const rejected = respond({ error: 'key_rejected' }, 401);
+    await refreshGarmin({ fetchImpl: rejected });
+    vi.setSystemTime(Date.now() + 7 * 864e5);
+    await refreshGarmin({ fetchImpl: rejected });
+    expect(rejected).toHaveBeenCalledTimes(1);
+    await refreshGarmin({ fetchImpl: rejected, force: true });
+    expect(rejected).toHaveBeenCalledTimes(2);
+  });
   it('drops cached data when the key changes or is removed', async () => {
     saveSettings({ apiKey: 'mine' });
     await refreshGarmin({ fetchImpl: respond(ok) });

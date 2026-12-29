@@ -12,7 +12,9 @@ export function deficitTargetFor(profile) {
 }
 
 export function isFinishedDay(day, todayStr) {
-  return !!day?.hasData && day.date < todayStr && day.coveredHours >= FULL_DAY_HOURS;
+  if (!day?.hasData || day.date >= todayStr || day.coveredHours < FULL_DAY_HOURS) return false;
+  // Second guard: a fully synced day ends at the following midnight.
+  return !day.asOf || day.asOf.slice(0, 10) > day.date;
 }
 
 const finishedNewestFirst = (days, todayStr) =>
@@ -34,20 +36,24 @@ export function todayOutlook(day, days, todayStr) {
   return { burned: day.total, likely, asOf: day.asOf };
 }
 
-export function weekSummary({ days, todayStr, eatenFor, excluded = [] }) {
+// A day counts when it has a believable food log: at least `minEaten`, unless the
+// user has switched it on or off by hand (`overrides`: { date: boolean }).
+export function weekSummary({ days, todayStr, eatenFor, overrides = {}, minEaten = 0 }) {
   const rows = finishedNewestFirst(days, todayStr).map((d) => {
     const eaten = eatenFor(d.date);
     const logged = eaten > 0;
+    const partial = logged && eaten < minEaten;
     return {
       date: d.date,
       burned: d.total,
       eaten,
       logged,
-      excluded: excluded.includes(d.date),
+      partial,
+      counts: logged && (overrides[d.date] ?? !partial),
       deficit: logged ? Math.round(d.total - eaten) : null,
     };
   });
-  const counted = rows.filter((r) => r.logged && !r.excluded);
+  const counted = rows.filter((r) => r.counts);
   const average = counted.length
     ? Math.round(counted.reduce((sum, r) => sum + r.deficit, 0) / counted.length)
     : null;
@@ -63,6 +69,7 @@ export function isOnTarget(deficit, target, intent) {
 export function summariseForCoach(data, days, todayStr) {
   const since = format(subDays(parseISO(todayStr), days - 1), 'yyyy-MM-dd');
   return {
+    lastUpdated: data?.fetchedAt ? format(data.fetchedAt, 'yyyy-MM-dd HH:mm') : null,
     days: (data?.days ?? [])
       .filter((d) => d.hasData && d.date >= since)
       .map((d) => ({ date: d.date, burned: d.total, resting: d.resting, active: d.active, completeDay: isFinishedDay(d, todayStr) })),

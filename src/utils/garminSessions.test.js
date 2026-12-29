@@ -21,6 +21,18 @@ describe('matchLogsToActivities', () => {
     expect(out.get(1).map((l) => l.id)).toEqual(['lunch']);
     expect(out.get(2).map((l) => l.id)).toEqual(['eve']);
   });
+  it('gives each session its own log even when both were finished late', () => {
+    const out = matchLogsToActivities(
+      [act(1, '2026-12-09 12:00:00'), act(2, '2026-12-09 18:00:00')],
+      [log('lunch', '2026-12-09', local('2026-12-09T19:30:00')), log('eve', '2026-12-09', local('2026-12-09T19:05:00'))]);
+    expect(out.get(1).map((l) => l.id)).toEqual(['lunch']);
+    expect(out.get(2).map((l) => l.id)).toEqual(['eve']);
+  });
+  it('keeps two logs made during one long session together', () => {
+    const out = matchLogsToActivities([act(1, '2026-12-09 12:00:00', 'strength_training', 7200)],
+      [log('a', '2026-12-09', local('2026-12-09T12:50:00')), log('b', '2026-12-09', local('2026-12-09T13:50:00'))]);
+    expect(out.get(1)).toHaveLength(2);
+  });
   it('skips unfinished logs and other days', () => {
     const out = matchLogsToActivities([act(1, '2026-12-09 12:00:00')],
       [log('x', '2026-12-09', null), log('y', '2026-12-08', local('2026-12-08T13:00:00'))]);

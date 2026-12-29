@@ -9,6 +9,11 @@ const RELAY_URL = import.meta.env?.VITE_GARMIN_RELAY || 'https://pump-garmin-rel
 const DAYS = 28;
 const STALE_MS = 5 * 60 * 1000;
 const ATTEMPTS = 3;
+const TIMEOUT_MS = 20 * 1000;
+// How long to wait before trying again by ourselves after each kind of failure.
+// A rejected key stays rejected until it is replaced or Refresh is tapped.
+const RETRY_AFTER = { key_rejected: Infinity, rate_limited: 15 * 60 * 1000 };
+const DEFAULT_RETRY_AFTER = 60 * 1000;
 
 export const DEFAULT_GARMIN_SETTINGS = { apiKey: '', shareWithCoach: false };
 
@@ -24,7 +29,11 @@ export async function fetchGarmin(apiKey, { from, to } = {}, fetchImpl = fetch, 
   for (let attempt = 1; ; attempt++) {
     let res;
     try {
-      res = await fetchImpl(url, { headers: { Authorization: `ApiKey ${apiKey}` } });
+      res = await fetchImpl(url, {
+        headers: { Authorization: `ApiKey ${apiKey}` },
+        // Without this a stalled request would block every later refresh.
+        signal: AbortSignal.timeout?.(TIMEOUT_MS),
+      });
     } catch {
       if (attempt >= ATTEMPTS) throw new GarminError('offline');
       await new Promise((resolve) => setTimeout(resolve, retryDelayMs * attempt));
@@ -72,8 +81,12 @@ export function refreshGarmin({ force = false, fetchImpl } = {}) {
   const { apiKey } = readSettings();
   if (!apiKey) return Promise.resolve();
   const cache = readCache();
-  if (!force && cache?.fetchedAt && !cache.error && Date.now() - cache.fetchedAt < STALE_MS) {
-    return Promise.resolve();
+  if (!force) {
+    if (cache?.error) {
+      if (Date.now() - cache.failedAt < (RETRY_AFTER[cache.error] ?? DEFAULT_RETRY_AFTER)) return Promise.resolve();
+    } else if (cache?.fetchedAt && Date.now() - cache.fetchedAt < STALE_MS) {
+      return Promise.resolve();
+    }
   }
   if (inFlight?.apiKey === apiKey) return inFlight.promise;
 
@@ -81,7 +94,7 @@ export function refreshGarmin({ force = false, fetchImpl } = {}) {
   const range = { from: format(subDays(today, DAYS - 1), 'yyyy-MM-dd'), to: format(today, 'yyyy-MM-dd') };
   const promise = fetchGarmin(apiKey, range, fetchImpl)
     .then((data) => ({ days: data.days, activities: data.activities, fetchedAt: Date.now(), error: null }))
-    .catch((e) => ({ days: [], activities: [], ...readCache(), error: e.code || 'garmin_unavailable' }))
+    .catch((e) => ({ days: [], activities: [], ...readCache(), error: e.code || 'garmin_unavailable', failedAt: Date.now() }))
     .then((next) => {
       // Ignore an answer for a key that has since been changed or removed.
       if (readSettings().apiKey === apiKey) write(CACHE_KEY, next);

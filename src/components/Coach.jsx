@@ -530,7 +530,7 @@ export default function Coach() {
           case 'get_garmin_summary': {
             const garmin = readGarminSettings();
             if (!garmin.apiKey || !garmin.shareWithCoach) return { error: 'Garmin sharing is switched off' };
-            const span = Math.min(input.days || 7, 28);
+            const span = cap(Number(input.days) || 7, 28);
             return summariseForCoach(readGarminCache(), span, format(today, 'yyyy-MM-dd'));
           }
           case 'get_nutrition_history': {
