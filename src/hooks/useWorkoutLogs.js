@@ -6,8 +6,8 @@ export function useWorkoutLogs() {
   const { items: logs, add, update, clear } = useLocalStorageArray('pump-workout-logs', []);
   const [prs, setPRs] = useLocalStorage('pump-prs', {});
 
-  const logWorkout = (date, exercises) => {
-    const workout = createWorkoutLog(date, exercises);
+  const logWorkout = (date, exercises, sessionType) => {
+    const workout = createWorkoutLog(date, exercises, sessionType);
     add(workout);
     return workout;
   };

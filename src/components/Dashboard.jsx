@@ -8,7 +8,8 @@ import {
 import { useUserProfile } from '../hooks/useUserProfile';
 import { resolveBodyFat, getNavyBodyFat } from '../utils/calculations';
 import { useNutritionLogs } from '../hooks/useNutritionLogs';
-import { useWorkoutSchedule, useWorkoutLogs } from '../hooks/useWorkoutLogs';
+import { useWorkoutSchedule, useWorkoutLogs, useWorkoutTemplates } from '../hooks/useWorkoutLogs';
+import { sessionTypeFor } from '../utils/workoutSession';
 import { resolveDaySchedule } from '../utils/schedule';
 import { useWeightHistory } from '../hooks/useWeightHistory';
 import { useBackup } from '../hooks/useSettings';
@@ -37,7 +38,9 @@ const chartOptions = {
 export default function Dashboard({ onNavigate, onOpenCoach }) {
   const { profile, getProgress, getCalorieTarget, getProteinTarget, getWeightLost } = useUserProfile();
   const { getTodaysTotals, getTodaysMeals, removeMeal, getDailyTotals } = useNutritionLogs();
-  const { schedule, getWorkoutTemplate } = useWorkoutSchedule();
+  const { schedule } = useWorkoutSchedule();
+  // User/Coach-customised templates first, defaults as fallback (same as Schedule).
+  const { getTemplate } = useWorkoutTemplates();
   const { getTodaysWorkout, getAllPRs } = useWorkoutLogs();
   const { getLatestWeight, entries: weightEntries } = useWeightHistory();
   const { entries: measurementHistory } = useMeasurementHistory();
@@ -102,7 +105,7 @@ export default function Dashboard({ onNavigate, onOpenCoach }) {
   const todayWorkoutNotes = (rawTodaySchedule && typeof rawTodaySchedule === 'object')
     ? (rawTodaySchedule?.lunch?.notes ?? rawTodaySchedule?.evening?.notes ?? '')
     : '';
-  const todayTemplate = todayWorkoutType ? getWorkoutTemplate(todayWorkoutType) : null;
+  const todayTemplate = todayWorkoutType ? getTemplate(todayWorkoutType) : null;
   // Friendly label for activities that don't have a full exercise template (bike, skate, rest…).
   const ACTIVITY_LABELS = {
     push: 'Push', pull: 'Pull', legs: 'Legs', power: 'Power', strength: 'Strength',
@@ -351,17 +354,9 @@ export default function Dashboard({ onNavigate, onOpenCoach }) {
             {todayWorkoutType === 'family' ? 'Family time — enjoy your day off.' : 'Recovery day — stretch and rest.'}
           </p>
         ) : todayWorkoutType ? (
-          <>
-            {todayWorkoutNotes && <p className="text-text-muted text-sm mb-3">{todayWorkoutNotes}</p>}
-            {!todaysWorkoutLog?.completedAt && (
-              <button
-                onClick={() => setShowWorkoutLogger(true)}
-                className="w-full bg-info/20 text-info py-2 rounded-lg font-medium"
-              >
-                Start Workout
-              </button>
-            )}
-          </>
+          <p className="text-text-muted text-sm">
+            {todayWorkoutNotes || 'No exercise list for this one — tick it off on the Schedule tab.'}
+          </p>
         ) : (
           <button
             onClick={() => onNavigate('schedule')}
@@ -583,9 +578,14 @@ export default function Dashboard({ onNavigate, onOpenCoach }) {
       {showWeightModal && <WeightModal onClose={() => setShowWeightModal(false)} />}
       {showMeasurementModal && <MeasurementModal onClose={() => setShowMeasurementModal(false)} />}
       {showMealLogger && <MealLogger onClose={() => setShowMealLogger(false)} />}
-      {showWorkoutLogger && (
+      {showWorkoutLogger && todayTemplate?.exercises?.length > 0 && (
         <WorkoutLogger
-          workout={todayTemplate}
+          workout={{
+            name: todayTemplate.name || todayWorkoutLabel,
+            exercises: todayTemplate.exercises,
+            date: todayStr,
+            sessionType: sessionTypeFor(todaySchedule),
+          }}
           onClose={() => setShowWorkoutLogger(false)}
           onOpenCoach={onOpenCoach}
         />

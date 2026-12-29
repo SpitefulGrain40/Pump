@@ -1,6 +1,8 @@
 import { useState, useEffect, useRef } from 'react';
 import { X, Check, Trophy, Play, Pause, RotateCcw, MessageCircle, ChevronDown, SkipForward } from 'lucide-react';
 import { useWorkoutLogs } from '../hooks/useWorkoutLogs';
+import { useLocalStorage } from '../hooks/useLocalStorage';
+import { formatWorkoutPrompt, markSessionComplete, findReplaceableLog } from '../utils/workoutSession';
 import Coach from './Coach';
 import { format } from 'date-fns';
 
@@ -11,8 +13,10 @@ function parseWeight(weightStr) {
   return match ? parseFloat(match[1]) : 0;
 }
 
-export default function WorkoutLogger({ workout, onClose, onComplete, onOpenCoach }) {
-  const { logWorkout, completeWorkout, getWorkoutForDate, getExerciseHistory } = useWorkoutLogs();
+export default function WorkoutLogger({ workout, onClose, onOpenCoach }) {
+  const { logs, logWorkout, completeWorkout, getExerciseHistory } = useWorkoutLogs();
+  const [, setCompletedDays] = useLocalStorage('pump-completed-workouts', {});
+  const sessionType = workout.sessionType || 'lunch';
   const [exercises, setExercises] = useState([]);
   const [inputValues, setInputValues] = useState({}); // raw string values during editing: key = `${exIdx}-${setIdx}-${field}`
   const [currentExercise, setCurrentExercise] = useState(0);
@@ -32,7 +36,9 @@ export default function WorkoutLogger({ workout, onClose, onComplete, onOpenCoac
         const saved = localStorage.getItem('pump-workout-draft');
         if (saved) {
           const draft = JSON.parse(saved);
-          if (draft.date === workoutDate && Array.isArray(draft.exercises)) {
+          // Drafts saved before sessions were recorded have no sessionType.
+          const sameSession = !draft.sessionType || draft.sessionType === sessionType;
+          if (draft.date === workoutDate && sameSession && Array.isArray(draft.exercises)) {
             setExercises(draft.exercises);
             return;
           }
@@ -100,7 +106,7 @@ export default function WorkoutLogger({ workout, onClose, onComplete, onOpenCoac
 
     // Auto-save progress to localStorage on every set tick
     const workoutDate = workout.date || format(new Date(), 'yyyy-MM-dd');
-    const draft = { date: workoutDate, exercises: updated, savedAt: new Date().toISOString() };
+    const draft = { date: workoutDate, sessionType, exercises: updated, savedAt: new Date().toISOString() };
     localStorage.setItem('pump-workout-draft', JSON.stringify(draft));
   };
 
@@ -132,16 +138,15 @@ export default function WorkoutLogger({ workout, onClose, onComplete, onOpenCoac
 
   const handleFinishWorkout = () => {
     const workoutDate = workout.date || format(new Date(), 'yyyy-MM-dd');
-    let existingWorkout = getWorkoutForDate(workoutDate);
-
-    if (!existingWorkout) {
-      existingWorkout = logWorkout(workoutDate, exercises);
-    }
+    const existingWorkout = findReplaceableLog(logs, workoutDate, sessionType)
+      || logWorkout(workoutDate, exercises, sessionType);
 
     // completeWorkout filters skipped + zero-set exercises before persisting
     // and before any PR calculation. This prevents the old "Infinity PR" bug
     // (Math.max of empty array → -Infinity, stored as null after JSON round-trip).
     const prs = completeWorkout(existingWorkout.id, exercises);
+    // Tick the session off on the schedule now, whatever the user does next.
+    setCompletedDays((prev) => markSessionComplete(prev, workoutDate, sessionType));
     setNewPRs(prs);
     setIsComplete(true);
     localStorage.removeItem('pump-workout-draft');
@@ -186,7 +191,7 @@ export default function WorkoutLogger({ workout, onClose, onComplete, onOpenCoac
     setExercises(updated);
     // Persist skip state to draft
     const workoutDate = workout.date || format(new Date(), 'yyyy-MM-dd');
-    const draft = { date: workoutDate, exercises: updated, savedAt: new Date().toISOString() };
+    const draft = { date: workoutDate, sessionType, exercises: updated, savedAt: new Date().toISOString() };
     localStorage.setItem('pump-workout-draft', JSON.stringify(draft));
     // Auto-advance past skipped exercise (unless it's the last one)
     if (updated[index].skipped && index < exercises.length - 1) {
@@ -194,15 +199,11 @@ export default function WorkoutLogger({ workout, onClose, onComplete, onOpenCoac
     }
   };
 
-  const handleDone = () => {
-    if (onComplete) {
-      onComplete(exercises, newPRs);
-    }
+  const handleAskCoach = () => {
+    // Coach picks this up and pre-fills its input when it opens.
+    localStorage.setItem('pump-pending-coach-prompt', formatWorkoutPrompt(workout.name, exercises, newPRs));
     onClose();
-    // Open Coach modal after closing logger, if available
-    if (onOpenCoach) {
-      onOpenCoach();
-    }
+    onOpenCoach();
   };
 
   const formatTime = (seconds) => {
@@ -235,12 +236,19 @@ export default function WorkoutLogger({ workout, onClose, onComplete, onOpenCoac
             </div>
           )}
 
-          <button
-            onClick={handleDone}
-            className="w-full bg-accent text-bg py-3 rounded-lg font-semibold flex items-center justify-center gap-2"
-          >
-            <MessageCircle size={18} />
-            Ask Coach for Analysis
+          <p className="text-xs text-text-muted mb-3">Saved, and ticked off on your schedule.</p>
+
+          {onOpenCoach && (
+            <button
+              onClick={handleAskCoach}
+              className="w-full bg-accent text-bg py-3 rounded-lg font-semibold flex items-center justify-center gap-2 mb-2"
+            >
+              <MessageCircle size={18} />
+              Ask Coach for Analysis
+            </button>
+          )}
+          <button onClick={onClose} className="w-full bg-surface-light py-3 rounded-lg font-medium">
+            Done, no review
           </button>
         </div>
       </div>

@@ -1,0 +1,52 @@
+// Pure logic for finishing a workout. Used by WorkoutLogger so that every entry
+// point (Home and Schedule) behaves the same way.
+
+const formatSet = (weight, reps) => (Number(weight) > 0 ? `${weight}kg×${reps}` : `${reps} reps`);
+
+const wasDone = (ex) => !ex.skipped && !!ex.actual?.sets?.some(Boolean);
+
+// Set-by-set record of what was actually completed. Deliberately no averaging:
+// Coach needs to see where weight or reps tapered off.
+function formatExercise(ex) {
+  const { sets, reps, weight } = ex.actual;
+  const done = sets
+    .map((isDone, i) => (isDone ? formatSet(weight[i], reps[i]) : null))
+    .filter(Boolean);
+
+  const p = ex.planned;
+  const target = p ? ` (planned ${p.sets}×${p.reps}${p.weight > 0 ? ` @ ${p.weight}kg` : ''})` : '';
+  const missed = sets.length - done.length;
+  const missedNote = missed > 0 ? ` (${missed} of ${sets.length} sets not completed)` : '';
+
+  return `${ex.name}${target}: ${done.join(', ')}${missedNote}`;
+}
+
+export function formatWorkoutPrompt(workoutName, exercises, newPRs = []) {
+  const lines = exercises.filter(wasDone).map(formatExercise);
+  const notDone = exercises.filter((ex) => !wasDone(ex)).map((ex) => ex.name);
+
+  const sections = [`Just finished my ${workoutName} workout. Each set is listed in order:`, lines.join('\n')];
+  if (notDone.length > 0) sections.push(`Not done: ${notDone.join(', ')}`);
+  if (newPRs.length > 0) {
+    sections.push(`New PRs: ${newPRs.map((pr) => `${pr.name} ${pr.weight}kg`).join(', ')}`);
+  }
+  sections.push('How did I do? Any feedback on my performance?');
+
+  return sections.join('\n\n');
+}
+
+// Which session of the day a schedule entry refers to.
+export function sessionTypeFor(dayEntry) {
+  if (dayEntry && typeof dayEntry === 'object' && !dayEntry.lunch && dayEntry.evening) return 'evening';
+  return 'lunch';
+}
+
+export function markSessionComplete(completed, date, sessionType) {
+  return { ...completed, [date]: { ...completed[date], [sessionType]: true } };
+}
+
+// A finished log is only replaced when it is the same session on the same day,
+// so an evening workout can't overwrite the lunchtime one.
+export function findReplaceableLog(logs, date, sessionType) {
+  return logs.find((log) => log.date === date && log.sessionType === sessionType);
+}

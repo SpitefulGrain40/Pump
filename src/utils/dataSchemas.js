@@ -61,9 +61,10 @@ export const DEFAULT_AI_SETTINGS = {
   enableWebSearch: true,
 };
 
-export const createWorkoutLog = (date, exercises) => ({
+export const createWorkoutLog = (date, exercises, sessionType = 'lunch') => ({
   id: `workout-${date}-${Date.now()}`,
   date,
+  sessionType,
   exercises,
   completedAt: null,
   notes: '',
