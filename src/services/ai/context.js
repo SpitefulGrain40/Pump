@@ -754,9 +754,13 @@ export function parseAICommands(content) {
   const measurementDataList = extractAllJSON(content, '[LOG_MEASUREMENT:');
   measurementDataList.forEach(data => commands.push({ type: 'LOG_MEASUREMENT', data }));
 
+  if (extractJSON(content, '[CHECKIN_COMPLETE:')) {
+    commands.push({ type: 'CHECKIN_COMPLETE', data: {} });
+  }
+
   // Clean content - remove all command blocks
   let cleanContent = content;
-  const commandPatterns = ['LOG_MEAL', 'LOG_WEIGHT', 'LOG_WORKOUT', 'UPDATE_SCHEDULE', 'SET_SCHEDULE', 'SET_CYCLE_START', 'SET_CYCLE_TEMPLATE', 'UPDATE_PROFILE', 'SAVE_MEMORY', 'FORGET_MEMORY', 'UPDATE_TEMPLATE', 'SET_TEMPLATE', 'LOG_MEASUREMENT'];
+  const commandPatterns = ['LOG_MEAL', 'LOG_WEIGHT', 'LOG_WORKOUT', 'UPDATE_SCHEDULE', 'SET_SCHEDULE', 'SET_CYCLE_START', 'SET_CYCLE_TEMPLATE', 'UPDATE_PROFILE', 'SAVE_MEMORY', 'FORGET_MEMORY', 'UPDATE_TEMPLATE', 'SET_TEMPLATE', 'LOG_MEASUREMENT', 'CHECKIN_COMPLETE'];
 
   for (const cmd of commandPatterns) {
     const marker = `[${cmd}:`;

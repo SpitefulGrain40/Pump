@@ -8,6 +8,12 @@ import { useNutritionLogs } from '../hooks/useNutritionLogs';
 import { useWorkoutLogs, useWorkoutSchedule, useWorkoutTemplates } from '../hooks/useWorkoutLogs';
 import { useWeightHistory } from '../hooks/useWeightHistory';
 import { useMeasurementHistory } from '../hooks/useMeasurementHistory';
+import { useCheckin, readCheckin } from '../hooks/useCheckin';
+import ProposalCard from './ProposalCard';
+import {
+  CHECKIN_REQUEST, isCheckinActive, splitCommands, describeChanges,
+  supersede, isProposalOpen, buildCheckinPrompt,
+} from '../utils/checkin';
 import { readSettings as readGarminSettings, readCache as readGarminCache } from '../services/garmin';
 import { summariseForCoach } from '../utils/energy';
 import {
@@ -159,6 +165,8 @@ export default function Coach() {
   const { logMeasurement, entries: measurementHistory } = useMeasurementHistory();
   const [completedDays, setCompletedDays] = useLocalStorage('pump-completed-workouts', {});
   const [memories, setMemories] = useLocalStorage('pump-coach-memories', []);
+
+  const checkin = useCheckin();
 
   // Check for pending prompt from Schedule banner
   useEffect(() => {
@@ -491,13 +499,20 @@ export default function Coach() {
 
     try {
       const context = buildContextFromState(profile, meals, workoutLogs, schedule, weightHistory, completedDays, templates, measurementHistory);
-      const systemPrompt = customSystemPrompt
+      // Read at send time: a check-in may have started a moment ago.
+      const inCheckin = isCheckinActive(readCheckin());
+      const garminShared = !!(readGarminSettings().apiKey && readGarminSettings().shareWithCoach);
+      const basePrompt = customSystemPrompt
         ? customSystemPrompt
         : buildCoachSystemPrompt(profile, context, context.performance, memories);
+      const systemPrompt = inCheckin ? basePrompt + buildCheckinPrompt({ garminShared }) : basePrompt;
 
-      const chatMessages = updatedMessages.slice(-10).map((m) => ({
+      // A check-in runs over several turns, so keep more of it.
+      const chatMessages = updatedMessages.slice(inCheckin ? -20 : -10).map((m) => ({
         role: m.role,
-        content: m.content,
+        content: m.proposal
+          ? `${m.content}\n\n(Proposed changes, ${m.proposal.status}: ${m.proposal.lines.join('; ')})`
+          : m.content,
         image: m.image,
         timestamp: m.timestamp,
       }));
@@ -609,10 +624,12 @@ export default function Coach() {
       });
       const { commands, cleanContent } = parseAICommands(response.content);
       console.log('Parsed commands:', commands);
-      const executedActions = executeCommands(commands);
+      // During a check-in, changes wait for the user's approval.
+      const { run, held, finished } = splitCommands(commands, inCheckin);
+      const executedActions = executeCommands(run);
       console.log('Executed actions:', executedActions);
 
-      let assistantContent = cleanContent;
+      let assistantContent = cleanContent || (held.length > 0 ? 'Here is what I suggest.' : '');
       if (executedActions.length > 0) {
         assistantContent += '\n\n' + executedActions.join('\n');
       }
@@ -623,7 +640,18 @@ export default function Coach() {
         timestamp: Date.now(),
       };
 
-      const finalMessages = [...updatedMessages, assistantMessage];
+      if (held.length > 0) {
+        assistantMessage.proposal = {
+          commands: held,
+          lines: describeChanges(held, profile),
+          status: 'pending',
+          createdAt: Date.now(),
+        };
+      } else if (finished) {
+        checkin.complete();
+      }
+      const history = held.length > 0 ? supersede(updatedMessages) : updatedMessages;
+      const finalMessages = [...history, assistantMessage];
       // persistMessages strips images before writing and guards the mount check.
       persistMessages(finalMessages);
     } catch (err) {
@@ -639,6 +667,23 @@ export default function Coach() {
 
   const handleQuickPrompt = (prompt) => {
     handleSend(prompt);
+  };
+
+  const startCheckinNow = () => {
+    checkin.start();
+    handleSend(CHECKIN_REQUEST);
+  };
+
+  const answerProposal = (message, apply) => {
+    if (!isProposalOpen(message.proposal)) return;
+    const status = apply ? 'applied' : 'dismissed';
+    const updated = messages.map((m) => (m === message ? { ...m, proposal: { ...m.proposal, status } } : m));
+    if (apply) {
+      const done = executeCommands(message.proposal.commands);
+      updated.push({ role: 'assistant', content: done.join('\n') || '✓ Applied', timestamp: Date.now() });
+      checkin.complete();
+    }
+    persistMessages(updated);
   };
 
   const handleImageSelect = async (e) => {
@@ -814,6 +859,9 @@ export default function Coach() {
                   {formatMessage(msg.content)}
                 </div>
               )}
+              {msg.proposal && (
+                <ProposalCard proposal={msg.proposal} disabled={isLoading} onAnswer={(apply) => answerProposal(msg, apply)} />
+              )}
             </div>
           </div>
         ))}
@@ -846,10 +894,23 @@ export default function Coach() {
         <div ref={messagesEndRef} />
       </div>
 
+      {checkin.active && (
+        <div className="px-4 pb-2 flex items-center justify-between gap-3 text-xs text-text-muted">
+          <span>Goal check-in: changes wait for your OK.</span>
+          <button onClick={checkin.complete} className="text-accent shrink-0">Finish</button>
+        </div>
+      )}
+
       {/* Quick prompts — always visible, horizontally scrollable */}
       {!isLoading && (
         <div className="px-4 pb-2">
           <div className="flex gap-2 overflow-x-auto pb-1" style={{ scrollbarWidth: 'none' }}>
+            <button
+              onClick={startCheckinNow}
+              className="px-4 py-2 rounded-full text-sm font-medium bg-surface-light text-accent shrink-0"
+            >
+              Goal check-in
+            </button>
             {QUICK_PROMPTS.map((qp, i) => (
               <button
                 key={i}
