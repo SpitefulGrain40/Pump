@@ -36,12 +36,13 @@ self.addEventListener('fetch', (event) => {
   if (url.pathname.endsWith('/') || url.pathname.endsWith('index.html')) {
     event.respondWith(
       fetch(event.request).then((response) => {
-        if (response.ok) {
+        if (response.ok && !url.search) {
           const clone = response.clone();
           caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
         }
         return response;
-      }).catch(() => caches.match(event.request))
+        // Offline, a link such as ?log=meal still opens the saved page.
+      }).catch(() => caches.match(event.request, { ignoreSearch: true }))
     );
     return;
   }
@@ -68,7 +69,6 @@ self.addEventListener('push', (event) => {
   event.waitUntil(self.registration.showNotification('Pump', {
     body: `Time to log your ${meal}?`,
     icon: 'icon-192.png',
-    badge: 'icon-192.png',
     tag: 'food-reminder',
   }));
 });

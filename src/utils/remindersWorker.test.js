@@ -80,10 +80,10 @@ describe('a device', () => {
   it('schedules the next reminder, keeping only what it needs', async () => {
     const { state } = await setup(undefined, { ...sub, food: 'cake' });
     expect(iso(state.alarm)).toBe('2027-01-05T08:30:00.000Z');
-    expect([...state.data.keys()].sort()).toEqual(['endpoint', 'lastSeen', 'timeZone', 'times']);
+    expect([...state.data.keys()].sort()).toEqual(['due', 'endpoint', 'lastSeen', 'timeZone', 'times']);
   });
   it('refuses unknown push hosts, bad times and too many of them', async () => {
-    for (const body of [{ ...sub, endpoint: 'https://evil.example/x' }, { ...sub, endpoint: 'http://fcm.googleapis.com/x' },
+    for (const body of [{ ...sub, endpoint: 'https://fcm.googleapis.com:8443/x' }, { ...sub, endpoint: 'https://evil.example/x' }, { ...sub, endpoint: 'http://fcm.googleapis.com/x' },
       { ...sub, times: ['25:00'] }, { ...sub, times: ['1:00', '2:00', '3:00', '4:00', '5:00'] }, { ...sub, timeZone: 'Mars/Base' }]) {
       expect((await setup(undefined, body)).res.status).toBe(400);
     }
@@ -95,7 +95,8 @@ describe('a device', () => {
     expect(f).toHaveBeenCalledTimes(1);
     const [url, init] = f.mock.calls[0];
     expect(url).toBe(ENDPOINT);
-    expect(init.body).toBeUndefined();
+    expect(init.body).toBe('');
+    expect(init.redirect).toBe('manual');
     expect(init.headers.TTL).toBeDefined();
     expect(iso(state.alarm)).toBe('2027-01-05T13:00:00.000Z');
   });
@@ -107,6 +108,36 @@ describe('a device', () => {
     await fire(device, state);
     expect(f).not.toHaveBeenCalled();
     expect(iso(state.alarm)).toBe('2027-01-05T13:00:00.000Z');
+  });
+  it('judges each of two close times on its own, and never pushes one twice', async () => {
+    const { state, device } = await setup(undefined, { ...sub, times: ['12:00', '12:30'] });
+    const f = pushed();
+    await fire(device, state);
+    vi.setSystemTime(at('2027-01-05T12:10:00Z'));
+    await device.fetch(post('/logged', { at: Date.now() }));
+    const second = iso(state.alarm);
+    expect(second).toBe('2027-01-05T12:30:00.000Z');
+    await fire(device, state, second);
+    await fire(device, state, second);
+    expect(f).toHaveBeenCalledTimes(1);
+  });
+  it('does not lose a due reminder if the app re-registers just before it fires', async () => {
+    const { state, device } = await setup();
+    vi.setSystemTime(at('2027-01-05T08:30:01Z'));
+    await device.fetch(post('/subscribe', sub));
+    expect(iso(state.alarm)).toBe('2027-01-05T08:30:00.000Z');
+  });
+  it('accepts the last logged time when the app re-registers', async () => {
+    const { state, device } = await setup();
+    await device.fetch(post('/subscribe', { ...sub, lastLogged: at('2027-01-05T06:00:00Z') }));
+    expect(state.data.get('lastLogged')).toBe(at('2027-01-05T06:00:00Z'));
+  });
+  it('limits test notifications', async () => {
+    const { device } = await setup();
+    const f = pushed();
+    expect((await device.fetch(post('/test', {}))).status).toBe(200);
+    expect((await device.fetch(post('/test', {}))).status).toBe(429);
+    expect(f).toHaveBeenCalledTimes(1);
   });
   it('drops a reminder that fires more than an hour late', async () => {
     const { state, device } = await setup();

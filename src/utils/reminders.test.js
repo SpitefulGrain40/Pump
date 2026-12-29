@@ -56,6 +56,24 @@ describe('this device', () => {
     reportMealLogged(123);
     expect(sent().at(-1)).toEqual(['/logged', { deviceId: readState().deviceId, at: 123 }]);
   });
+  it('stops notifications even when turned off offline', async () => {
+    await enableReminders();
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('offline'); }));
+    await disableReminders();
+    expect(subscription.unsubscribe).toHaveBeenCalled();
+    expect(readState().enabled).toBe(false);
+  });
+  it('replaces a subscription made with an older signing key', async () => {
+    subscription.options = { applicationServerKey: new Uint8Array([1, 2, 3]).buffer };
+    await enableReminders();
+    expect(subscription.unsubscribe).toHaveBeenCalled();
+  });
+  it('tells the server the last logged meal when it re-registers', async () => {
+    await enableReminders();
+    reportMealLogged(456);
+    await syncReminders();
+    expect(sent().at(-1)[1].lastLogged).toBe(456);
+  });
   it('removes the subscription when turned off', async () => {
     await enableReminders();
     await disableReminders();

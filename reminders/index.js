@@ -15,6 +15,7 @@ const DAY = 24 * 60 * MINUTE;
 const LOGGED_WINDOW = 90 * MINUTE;
 const MAX_LATE = 60 * MINUTE;
 const UNUSED_AFTER = 60 * DAY;
+const TEST_GAP = 30 * 1000;
 
 const wallClock = (ms, timeZone) => Object.fromEntries(
   new Intl.DateTimeFormat('en-GB', {
@@ -62,7 +63,7 @@ export async function vapidHeader(endpoint, env) {
 function validSubscription({ endpoint, times, timeZone } = {}) {
   try {
     const url = new URL(endpoint);
-    if (url.protocol !== 'https:' || !PUSH_HOSTS.some((h) => h.test(url.hostname))) return false;
+    if (url.protocol !== 'https:' || url.port !== '' || !PUSH_HOSTS.some((h) => h.test(url.hostname))) return false;
     new Intl.DateTimeFormat('en-GB', { timeZone });
   } catch {
     return false;
@@ -86,10 +87,20 @@ export class ReminderDevice {
   async push(endpoint) {
     const res = await fetch(endpoint, {
       method: 'POST',
+      // An empty body so the request states a length of zero.
+      body: '',
+      redirect: 'manual',
       headers: { Authorization: await vapidHeader(endpoint, this.env), TTL: '3600', Urgency: 'high' },
     });
     if (res.status === 404 || res.status === 410) await this.forget();
     return res.status;
+  }
+
+  // Remembers which reminder the alarm is for, so it is judged as that one.
+  async schedule(times, timeZone, now) {
+    const due = nextDue(times, timeZone, now);
+    await this.state.storage.put('due', due);
+    await this.state.storage.setAlarm(due);
   }
 
   async fetch(request) {
@@ -99,11 +110,17 @@ export class ReminderDevice {
 
     if (path === '/subscribe') {
       if (!validSubscription(body)) return Response.json({ error: 'bad_subscription' }, { status: 400 });
+      const now = Date.now();
+      const [due, oldTimes] = await Promise.all([storage.get('due'), storage.get('times')]);
       await storage.put('endpoint', body.endpoint);
       await storage.put('times', body.times);
       await storage.put('timeZone', body.timeZone);
-      await storage.put('lastSeen', Date.now());
-      await storage.setAlarm(nextDue(body.times, body.timeZone, Date.now()));
+      await storage.put('lastSeen', now);
+      if (Number.isFinite(body.lastLogged)) await storage.put('lastLogged', Math.min(body.lastLogged, now));
+      // Leave a reminder that is due this moment (and not yet run) in place.
+      const stillPending = due <= now && now - due <= MAX_LATE && String(oldTimes) === String(body.times)
+        && (await storage.get('lastSent')) !== due;
+      if (!stillPending) await this.schedule(body.times, body.timeZone, now);
       return Response.json({ ok: true });
     }
     if (path === '/unsubscribe') {
@@ -118,6 +135,10 @@ export class ReminderDevice {
       await storage.put('lastSeen', Date.now());
       return Response.json({ ok: true });
     }
+    if (Date.now() - (await storage.get('lastTest') ?? 0) < TEST_GAP) {
+      return Response.json({ error: 'too_soon' }, { status: 429 });
+    }
+    await storage.put('lastTest', Date.now());
     const status = await this.push(endpoint);
     return status < 300
       ? Response.json({ ok: true })
@@ -126,20 +147,20 @@ export class ReminderDevice {
 
   async alarm() {
     const { storage } = this.state;
-    const [endpoint, times, timeZone, lastLogged, lastSeen] = await Promise.all(
-      ['endpoint', 'times', 'timeZone', 'lastLogged', 'lastSeen'].map((k) => storage.get(k)),
+    const [endpoint, times, timeZone, lastLogged, lastSeen, due, lastSent] = await Promise.all(
+      ['endpoint', 'times', 'timeZone', 'lastLogged', 'lastSeen', 'due', 'lastSent'].map((k) => storage.get(k)),
     );
     if (!endpoint) return;
     const now = Date.now();
     if (now - lastSeen > UNUSED_AFTER) return this.forget();
 
-    // The reminder this alarm was for: the latest time at or before now.
-    const due = nextDue(times, timeZone, now - MAX_LATE - 1);
-    const onTime = due <= now;
+    // Alarms can run more than once: `lastSent` stops a second push.
+    const onTime = due <= now && now - due <= MAX_LATE && lastSent !== due;
     const logged = lastLogged && lastLogged > due - LOGGED_WINDOW;
     // Schedule first, so a failed push can't stop future reminders.
-    await storage.setAlarm(nextDue(times, timeZone, now));
+    await this.schedule(times, timeZone, now);
     if (onTime && !logged) {
+      await storage.put('lastSent', due);
       try {
         await this.push(endpoint);
       } catch (e) {
@@ -175,8 +196,13 @@ export default {
     const body = await request.json().catch(() => null);
     if (!DEVICE_ID.test(body?.deviceId ?? '')) return reply({ error: 'bad_device' }, 400);
 
-    const stub = env.DEVICES.get(env.DEVICES.idFromName(await sha256(body.deviceId)));
-    const res = await stub.fetch(new Request(`https://device${path}`, { method: 'POST', body: JSON.stringify(body) }));
-    return reply(await res.json(), res.status);
+    try {
+      const stub = env.DEVICES.get(env.DEVICES.idFromName(await sha256(body.deviceId)));
+      const res = await stub.fetch(new Request(`https://device${path}`, { method: 'POST', body: JSON.stringify(body) }));
+      return reply(await res.json(), res.status);
+    } catch (e) {
+      console.error('request failed', e.message);
+      return reply({ error: 'server' }, 500);
+    }
   },
 };

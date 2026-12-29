@@ -82,8 +82,8 @@ export default function Settings() {
     }
   };
 
-  const handleClearData = () => {
-    clearAllData();
+  const handleClearData = async () => {
+    await clearAllData();
     window.location.reload();
   };
 

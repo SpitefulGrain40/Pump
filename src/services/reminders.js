@@ -43,7 +43,7 @@ function deviceId() {
   return id;
 }
 
-async function call(path, body) {
+async function call(path, body, options = {}) {
   let res;
   try {
     res = await fetch(`${SERVER}${path}`, {
@@ -51,6 +51,7 @@ async function call(path, body) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
       signal: AbortSignal.timeout?.(15000),
+      ...options,
     });
   } catch {
     throw new ReminderError('offline');
@@ -67,11 +68,21 @@ const registration = () => Promise.race([
   new Promise((_, reject) => setTimeout(() => reject(new ReminderError('no_worker')), 10000)),
 ]);
 
+const sameBytes = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
+
 async function register() {
   const worker = await registration();
-  const subscription = await worker.pushManager.getSubscription()
-    ?? await worker.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(PUBLIC_KEY) });
+  const key = keyBytes(PUBLIC_KEY);
+  let subscription = await worker.pushManager.getSubscription();
+  // A subscription made with an older signing key can never be pushed to.
+  const oldKey = subscription?.options?.applicationServerKey;
+  if (oldKey && !sameBytes(new Uint8Array(oldKey), key)) {
+    await subscription.unsubscribe();
+    subscription = null;
+  }
+  subscription ??= await worker.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
   await call('/subscribe', {
+    lastLogged: readState().lastLoggedAt,
     deviceId: deviceId(),
     endpoint: subscription.endpoint,
     times: readTimes(),
@@ -91,10 +102,17 @@ export async function disableReminders() {
   const { deviceId: id } = readState();
   write(STATE_KEY, { ...readState(), enabled: false });
   if (!id) return;
-  await call('/unsubscribe', { deviceId: id });
-  if (!isSupported()) return;
-  const subscription = await (await registration()).pushManager.getSubscription();
-  await subscription?.unsubscribe();
+  // The phone's own subscription first: that works offline, and the server
+  // deletes a device by itself once its push address stops working.
+  if (isSupported()) {
+    try {
+      const subscription = await (await registration()).pushManager.getSubscription();
+      await subscription?.unsubscribe();
+    } catch (e) {
+      console.warn('Could not remove the push subscription', e);
+    }
+  }
+  await call('/unsubscribe', { deviceId: id }, { keepalive: true }).catch(() => {});
 }
 
 // On app open: keeps the server's copy current (new address, time zone, times).
@@ -111,7 +129,10 @@ export async function saveTimes(times) {
 // Fire and forget: a meal must save even if the server can't be reached.
 export function reportMealLogged(at = Date.now()) {
   const { enabled, deviceId: id } = readState();
-  if (enabled && id) call('/logged', { deviceId: id, at }).catch(() => {});
+  if (!enabled || !id) return;
+  // Kept so it can be sent again next time if this attempt fails.
+  write(STATE_KEY, { ...readState(), lastLoggedAt: at });
+  call('/logged', { deviceId: id, at }).catch(() => {});
 }
 
 export async function sendTestReminder() {

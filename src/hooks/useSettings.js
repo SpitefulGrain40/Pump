@@ -187,9 +187,9 @@ export function useBackup() {
     });
   };
 
-  const clearAllData = () => {
-    // Tell the reminder server to forget this device before its id is erased.
-    disableReminders().catch(() => {});
+  const clearAllData = async () => {
+    // Stop reminders while this device's id is still known.
+    await disableReminders().catch(() => {});
     const keys = [
       'pump-user-profile',
       'pump-garmin-settings',

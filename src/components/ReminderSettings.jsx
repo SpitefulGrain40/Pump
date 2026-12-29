@@ -12,6 +12,7 @@ const PROBLEMS = {
   blocked: 'Notifications are blocked for Pump. Allow them in your phone or browser settings, then try again.',
   offline: "Couldn't reach the reminder server. Try again.",
   no_worker: "The app isn't ready yet. Close it, reopen it and try again.",
+  too_soon: 'A test was just sent. Wait half a minute before another.',
 };
 const problemText = (e) => PROBLEMS[e.code] || 'That didn’t work. Try again in a moment.';
 
