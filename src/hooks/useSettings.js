@@ -1,12 +1,11 @@
 import { useLocalStorage } from './useLocalStorage';
+import { upgradeModelId } from '../utils/models';
 import { DEFAULT_AI_SETTINGS } from '../utils/dataSchemas';
 import { useEffect } from 'react';
 
-// Map old model IDs to new ones
+// Map old OpenRouter model IDs to new ones (direct Anthropic IDs are matched by
+// family in utils/models.js).
 const MODEL_MIGRATIONS = {
-  'claude-sonnet-4-20250514': 'claude-sonnet-4-6',
-  'claude-opus-4-20250514': 'claude-opus-4-6',
-  'claude-3-5-haiku-20241022': 'claude-haiku-4-5-20251001',
   'anthropic/claude-3-5-haiku-20241022': 'anthropic/claude-haiku-4-5-20251001',
   'anthropic/claude-sonnet-4-20250514': 'anthropic/claude-sonnet-4-6',
 };
@@ -23,8 +22,9 @@ export function useSettings() {
       updates.model = MODEL_MIGRATIONS[aiSettings.model];
       needsUpdate = true;
     }
-    if (MODEL_MIGRATIONS[aiSettings.anthropicModel]) {
-      updates.anthropicModel = MODEL_MIGRATIONS[aiSettings.anthropicModel];
+    const anthropicModel = upgradeModelId(aiSettings.anthropicModel);
+    if (anthropicModel !== aiSettings.anthropicModel) {
+      updates.anthropicModel = anthropicModel;
       needsUpdate = true;
     }
 

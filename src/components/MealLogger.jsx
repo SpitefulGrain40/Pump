@@ -1,3 +1,4 @@
+import { latestModel, textFromContent } from '../utils/models';
 import { useState, useRef } from 'react';
 import { X, Camera, Image, Loader2, Check, Trash2, Bookmark } from 'lucide-react';
 import { useNutritionLogs } from '../hooks/useNutritionLogs';
@@ -493,8 +494,10 @@ function fileToBase64(file) {
   });
 }
 
-// Haiku 4.5 for both calls — fast, cheap, sufficient for nutrition estimation.
-const HAIKU_ANTHROPIC = 'claude-haiku-4-5-20251001';
+// Latest Haiku for both calls — fast, cheap, sufficient for nutrition estimation.
+const HAIKU_ANTHROPIC = latestModel('haiku');
+// Haiku now thinks by default, which would use up these small reply limits.
+const NO_THINKING = { type: 'disabled' };
 const HAIKU_OPENROUTER = 'anthropic/claude-haiku-4-5-20251001';
 
 const CLI_PROXY_URL = 'http://localhost:3141/chat';
@@ -516,7 +519,7 @@ async function callTextModel(prompt, { maxTokens = 150 } = {}) {
     const res = await fetch(CLI_PROXY_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ messages: [{ role: 'user', content: prompt }], systemPrompt: '', model: 'claude-haiku-4-5-20251001' }),
+      body: JSON.stringify({ messages: [{ role: 'user', content: prompt }], systemPrompt: '', model: HAIKU_ANTHROPIC }),
     });
     if (!res.ok) throw new Error('CLI proxy error — is it running? (node scripts/pump-cli-proxy.cjs)');
     const data = await res.json();
@@ -534,14 +537,14 @@ async function callTextModel(prompt, { maxTokens = 150 } = {}) {
     const res = await fetch('https://api.anthropic.com/v1/messages', {
       method: 'POST',
       headers: { 'x-api-key': apiKey, 'anthropic-version': '2023-06-01', 'Content-Type': 'application/json', 'anthropic-dangerous-direct-browser-access': 'true' },
-      body: JSON.stringify({ model: HAIKU_ANTHROPIC, max_tokens: maxTokens, messages: [{ role: 'user', content: prompt }] }),
+      body: JSON.stringify({ model: HAIKU_ANTHROPIC, max_tokens: maxTokens, thinking: NO_THINKING, messages: [{ role: 'user', content: prompt }] }),
     });
     if (!res.ok) {
       const errBody = await res.json().catch(() => ({}));
       throw new Error(errBody?.error?.message || `API error ${res.status}`);
     }
     const data = await res.json();
-    return data.content?.[0]?.text || '';
+    return textFromContent(data.content);
   }
 }
 
@@ -606,7 +609,7 @@ async function callVisionModel(prompt, base64, provider, apiKey) {
     method: 'POST',
     headers: { 'x-api-key': apiKey, 'anthropic-version': '2023-06-01', 'Content-Type': 'application/json', 'anthropic-dangerous-direct-browser-access': 'true' },
     body: JSON.stringify({
-      model: HAIKU_ANTHROPIC, max_tokens: 300,
+      model: HAIKU_ANTHROPIC, max_tokens: 500, thinking: NO_THINKING,
       messages: [{ role: 'user', content: [{ type: 'text', text: prompt }, { type: 'image', source: { type: 'base64', media_type: mediaType, data: base64Data } }] }],
     }),
   });
@@ -615,7 +618,7 @@ async function callVisionModel(prompt, base64, provider, apiKey) {
     throw new Error(errBody?.error?.message || `API error ${res.status}`);
   }
   const data = await res.json();
-  return data.content?.[0]?.text || '';
+  return textFromContent(data.content);
 }
 
 function parseIdentification(content) {

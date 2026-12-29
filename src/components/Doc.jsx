@@ -1,3 +1,4 @@
+import { latestModel } from '../utils/models';
 import { useState, useRef, useEffect, useCallback } from 'react';
 import { Send, Loader2, Brain, AlertCircle, X, Settings, LogOut } from 'lucide-react';
 import { useLocalStorage } from '../hooks/useLocalStorage';
@@ -11,7 +12,7 @@ import { sendToAnthropic, sendToCLI } from '../services/ai/providers';
 // because Doc requires Anthropic-quality outputs and shouldn't run on a free
 // OpenRouter model.
 async function sendDocMessage(aiSettings, messages, systemPrompt) {
-  const model = 'claude-sonnet-4-6';
+  const model = latestModel('sonnet');
   if (aiSettings.provider === 'cli') {
     return sendToCLI(model, messages, systemPrompt);
   }

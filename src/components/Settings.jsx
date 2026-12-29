@@ -11,6 +11,7 @@ import { useMeasurementHistory } from '../hooks/useMeasurementHistory';
 import { testConnection } from '../services/ai';
 import { INTENTS, PRIMARY_METRICS, INTENT_LABELS, INTENT_DESCRIPTIONS, DEFAULT_METRIC_FOR_INTENT } from '../utils/goal';
 import { getMetric } from '../utils/metrics';
+import { CLAUDE_MODELS, upgradeModelId } from '../utils/models';
 
 export default function Settings() {
   const { aiSettings, updateAISettings, isConfigured } = useSettings();
@@ -427,7 +428,7 @@ export default function Settings() {
           <div>
             <label className="text-sm text-text-muted block mb-1">Model</label>
             <select
-              value={aiSettings.provider === 'openrouter' ? aiSettings.model : aiSettings.anthropicModel}
+              value={aiSettings.provider === 'openrouter' ? aiSettings.model : upgradeModelId(aiSettings.anthropicModel)}
               onChange={(e) => {
                 if (aiSettings.provider === 'openrouter') {
                   updateAISettings({ model: e.target.value });
@@ -448,9 +449,7 @@ export default function Settings() {
                 </>
               ) : (
                 <>
-                  <option value="claude-sonnet-4-6">Claude Sonnet 4.6 (Recommended)</option>
-                  <option value="claude-opus-4-6">Claude Opus 4.6 (Most capable)</option>
-                  <option value="claude-haiku-4-5-20251001">Claude Haiku 4.5 (Fastest)</option>
+                  {CLAUDE_MODELS.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
                 </>
               )}
             </select>
