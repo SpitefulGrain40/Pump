@@ -92,18 +92,27 @@ describe('summariseForCoach', () => {
 describe('dayBalance', () => {
   const days = [day('2026-12-08'), day('2026-12-09', 2943),
     day(TODAY, 2257, { resting: 1759, coveredHours: 17, asOf: '2026-12-10T17:14:00.0' })];
-  const balance = (date, eaten, list = days) => dayBalance({ days: list, date, todayStr: TODAY, eaten });
+  const balance = (date, eaten, list = days, extra = {}) =>
+    dayBalance({ days: list, date, todayStr: TODAY, eaten, minEaten: 1150, ...extra });
 
   it('compares a finished day with its total burn', () => {
-    expect(balance('2026-12-09', 2300)).toEqual({ burned: 2943, deficit: 643, state: 'finished', likely: null });
+    expect(balance('2026-12-09', 2300)).toEqual({ burned: 2943, difference: 643, state: 'finished', likely: null, partLogged: false });
   });
   it('shows today so far, with the likely total', () => {
-    expect(balance(TODAY, 1600)).toEqual({ burned: 2257, deficit: 657, state: 'today', likely: 2898 });
+    expect(balance(TODAY, 1600)).toEqual({ burned: 2257, difference: 657, state: 'today', likely: 2898, partLogged: false });
+    // Breakfast only is normal part-way through a day, not a logging gap.
+    expect(balance(TODAY, 400).partLogged).toBe(false);
   });
   it('gives no verdict without food or on a part-synced day', () => {
-    expect(balance('2026-12-09', 0).deficit).toBeNull();
+    expect(balance('2026-12-09', 0).difference).toBeNull();
     const part = [day('2026-12-09', 1800, { coveredHours: 14 })];
-    expect(balance('2026-12-09', 2000, part)).toMatchObject({ state: 'partial', deficit: null });
+    expect(balance('2026-12-09', 2000, part)).toMatchObject({ state: 'partial', difference: null });
+  });
+  it('flags a part-logged day as the week view does, honouring the same choice', () => {
+    expect(balance('2026-12-09', 400)).toMatchObject({ partLogged: true, difference: null });
+    expect(balance('2026-12-09', 400, days, { overrides: { '2026-12-09': true } }))
+      .toMatchObject({ partLogged: false, difference: 2543 });
+    expect(balance('2026-12-09', 2300, days, { overrides: { '2026-12-09': false } })).toMatchObject({ partLogged: true });
   });
   it('returns nothing for a day Garmin has no data for', () => {
     expect(balance('2026-11-01', 2000)).toBeNull();

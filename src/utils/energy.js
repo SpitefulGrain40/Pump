@@ -36,6 +36,10 @@ export function todayOutlook(day, days, todayStr) {
   return { burned: day.total, likely, asOf: day.asOf };
 }
 
+// Shared by the week view and the Food tile so they never disagree.
+const countsTowardDeficit = (date, eaten, minEaten, overrides) =>
+  eaten > 0 && (overrides[date] ?? eaten >= minEaten);
+
 // A day counts when it has a believable food log: at least `minEaten`, unless the
 // user has switched it on or off by hand (`overrides`: { date: boolean }).
 export function weekSummary({ days, todayStr, eatenFor, overrides = {}, minEaten = 0 }) {
@@ -49,7 +53,7 @@ export function weekSummary({ days, todayStr, eatenFor, overrides = {}, minEaten
       eaten,
       logged,
       partial,
-      counts: logged && (overrides[d.date] ?? !partial),
+      counts: countsTowardDeficit(d.date, eaten, minEaten, overrides),
       deficit: logged ? Math.round(d.total - eaten) : null,
     };
   });
@@ -61,17 +65,19 @@ export function weekSummary({ days, todayStr, eatenFor, overrides = {}, minEaten
 }
 
 // One day's burn against what was eaten, or null if Garmin has nothing for it.
-// A deficit is only given when there is food logged and the burn is meaningful:
-// a finished day, or today's figure "so far".
-export function dayBalance({ days, date, todayStr, eaten }) {
+// `difference` is burned minus eaten: for a finished, properly logged day it is
+// that day's deficit; for today it is only the gap so far.
+export function dayBalance({ days, date, todayStr, eaten, minEaten = 0, overrides = {} }) {
   const day = days.find((d) => d.date === date);
   if (!day?.hasData) return null;
   let state = 'partial';
   if (date === todayStr) state = 'today';
   else if (isFinishedDay(day, todayStr)) state = 'finished';
+  const partLogged = state === 'finished' && eaten > 0 && !countsTowardDeficit(date, eaten, minEaten, overrides);
   return {
     burned: day.total,
-    deficit: eaten > 0 && state !== 'partial' ? Math.round(day.total - eaten) : null,
+    difference: eaten > 0 && state !== 'partial' && !partLogged ? Math.round(day.total - eaten) : null,
+    partLogged,
     state,
     likely: state === 'today' ? todayOutlook(day, days, todayStr).likely : null,
   };
