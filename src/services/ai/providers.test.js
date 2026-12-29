@@ -29,5 +29,7 @@ describe('Anthropic requests', () => {
     expect((await sendMessage(settings, [{ role: 'user', content: 'x' }], null)).content).toMatch(/declined/);
     vi.stubGlobal('fetch', vi.fn(async () => reply([thinking], 'max_tokens')));
     expect((await sendMessage(settings, [{ role: 'user', content: 'x' }], null)).content).toMatch(/cut off/);
+    vi.stubGlobal('fetch', vi.fn(async () => reply([thinking])));
+    expect((await sendMessage(settings, [{ role: 'user', content: 'x' }], null)).content).toMatch(/No reply/);
   });
 });

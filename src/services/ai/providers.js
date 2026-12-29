@@ -239,6 +239,7 @@ export async function sendToAnthropic(apiKey, model, messages, systemPrompt, opt
       let content = (pausedText + textFromContent(data.content)).trim();
       if (!content && data.stop_reason === 'refusal') content = 'Claude declined to answer that one. Try rephrasing it.';
       if (!content && data.stop_reason === 'max_tokens') content = 'The reply was cut off before any text. Please try again.';
+      if (!content) content = 'No reply came back. Please try again.';
       return { content, usage: totalUsage, stopReason: data.stop_reason };
     }
 

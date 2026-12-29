@@ -20,6 +20,11 @@ export function upgradeModelId(id) {
   return family ? latestModel(family) : id;
 }
 
+// Whether a reply is safe to save as memory: never a refusal notice, a truncated
+// summary or nothing. (The CLI proxy gives no stopReason.)
+export const isUsableSummary = ({ content, stopReason } = {}) =>
+  !!content?.trim() && stopReason !== 'refusal' && stopReason !== 'max_tokens';
+
 // Replies can start with a thinking block, so never read content[0].
 export const textFromContent = (content) =>
   (content ?? []).filter((b) => b.type === 'text').map((b) => b.text).join('').trim();

@@ -1,4 +1,4 @@
-import { latestModel } from '../utils/models';
+import { latestModel, isUsableSummary } from '../utils/models';
 import { useState, useRef, useEffect, useCallback } from 'react';
 import { Send, Loader2, Brain, AlertCircle, X, Settings, LogOut } from 'lucide-react';
 import { useLocalStorage } from '../hooks/useLocalStorage';
@@ -157,6 +157,11 @@ ${transcript}`;
           return sendDocMessage(aiSettings, [{ role: 'user', content: updatePrompt }], null);
         })(),
       ]);
+
+      // Keep the existing memory and the conversation rather than saving a bad summary.
+      if (!isUsableSummary(sessionResult) || !isUsableSummary(longTermResult)) {
+        throw new Error('Summary was refused, cut off or empty');
+      }
 
       // Store Tier 2 session
       const newSession = {

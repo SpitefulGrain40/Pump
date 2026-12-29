@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { CLAUDE_MODELS, latestModel, upgradeModelId, textFromContent } from './models';
+import { CLAUDE_MODELS, latestModel, upgradeModelId, textFromContent, isUsableSummary } from './models';
 
 describe('Claude models', () => {
   it('offers the newest of each family', () => {
@@ -19,5 +19,15 @@ describe('Claude models', () => {
   it('reads text from a reply that starts with a thinking block', () => {
     expect(textFromContent([{ type: 'thinking', thinking: '' }, { type: 'text', text: ' {"a":1} ' }])).toBe('{"a":1}');
     expect(textFromContent(undefined)).toBe('');
+  });
+});
+
+describe('isUsableSummary', () => {
+  it('rejects anything that must not replace saved memory', () => {
+    expect(isUsableSummary({ content: 'Themes so far', stopReason: 'end_turn' })).toBe(true);
+    expect(isUsableSummary({ content: 'From the CLI proxy' })).toBe(true);
+    expect(isUsableSummary({ content: 'Claude declined to answer that one.', stopReason: 'refusal' })).toBe(false);
+    expect(isUsableSummary({ content: 'half a summ', stopReason: 'max_tokens' })).toBe(false);
+    expect(isUsableSummary({ content: '  ', stopReason: 'end_turn' })).toBe(false);
   });
 });

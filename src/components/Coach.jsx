@@ -507,6 +507,7 @@ export default function Coach() {
       const messagesWithBoundaries = [];
       let lastDate = null;
       for (const m of chatMessages) {
+        if (!m.content && !m.image) continue;
         const msgDate = m.timestamp ? format(new Date(m.timestamp), 'yyyy-MM-dd') : today;
         if (lastDate && msgDate !== lastDate) {
           messagesWithBoundaries.push({
