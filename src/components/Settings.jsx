@@ -1,8 +1,9 @@
 import { useState, useRef } from 'react';
 import {
   User, Bot, Database, Info, ChevronRight, Check, Loader2,
-  Download, Upload, Trash2, ExternalLink, Eye, EyeOff
+  Download, Upload, Trash2, ExternalLink, Eye, EyeOff, Activity
 } from 'lucide-react';
+import GarminSettings from './garmin/GarminSettings';
 import { useSettings, useBackup } from '../hooks/useSettings';
 import { useUserProfile } from '../hooks/useUserProfile';
 import { useWeightHistory } from '../hooks/useWeightHistory';
@@ -332,6 +333,17 @@ export default function Settings() {
             />
           </div>
         </div>
+      </Section>
+
+      {/* Garmin Section */}
+      <Section
+        icon={Activity}
+        title="Garmin"
+        description="Calories burned and workouts from your watch"
+        isOpen={activeSection === 'garmin'}
+        onToggle={() => setActiveSection(activeSection === 'garmin' ? null : 'garmin')}
+      >
+        <GarminSettings />
       </Section>
 
       {/* AI Provider Section */}

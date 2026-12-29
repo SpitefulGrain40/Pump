@@ -105,6 +105,8 @@ export function useBackup() {
       docSessions: localStorage.getItem('pump-doc-sessions'),
       docSystemPrompt: localStorage.getItem('pump-doc-system-prompt'),
       coachSystemPrompt: localStorage.getItem('pump-coach-system-prompt'),
+      // Garmin key and cache are deliberately left out of backups.
+      energyExcluded: localStorage.getItem('pump-energy-excluded'),
     };
 
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
@@ -151,6 +153,7 @@ export function useBackup() {
           ['docLongterm', 'pump-doc-longterm'],
           ['docSessions', 'pump-doc-sessions'],
           ['docSystemPrompt', 'pump-doc-system-prompt'],
+          ['energyExcluded', 'pump-energy-excluded'],
           ['coachSystemPrompt', 'pump-coach-system-prompt'],
           // chatHistory LAST: it's the largest and least critical. Strip any
           // base64 images so an old (pre-v2) backup can't blow the quota.
@@ -182,6 +185,9 @@ export function useBackup() {
   const clearAllData = () => {
     const keys = [
       'pump-user-profile',
+      'pump-garmin-settings',
+      'pump-garmin-cache',
+      'pump-energy-excluded',
       'pump-ai-settings',
       'pump-weight-history',
       'pump-measurement-history',

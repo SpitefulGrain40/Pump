@@ -10,6 +10,16 @@ function sanitizeKey(key) {
 // Client-side tools Coach can call to look up historical data on demand.
 // The frontend executes these (localStorage reads) and returns results so
 // Claude can answer with real data rather than guessing.
+// Offered only when the user has switched on "Let Coach see Garmin data".
+export const GARMIN_TOOL = {
+  name: 'get_garmin_summary',
+  description: "Get calories burned per day (resting and active) and recorded sessions from the user's Garmin watch. Call when discussing calorie burn, energy balance, the actual deficit, or training load.",
+  input_schema: {
+    type: 'object',
+    properties: { days: { type: 'number', description: 'How many days back, up to 28. Default 7.' } }
+  }
+};
+
 export const COACH_TOOLS = [
   {
     name: 'get_nutrition_history',

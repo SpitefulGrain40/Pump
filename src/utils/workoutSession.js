@@ -5,20 +5,25 @@ const formatSet = (weight, reps) => (Number(weight) > 0 ? `${weight}kg×${reps}`
 
 const wasDone = (ex) => !ex.skipped && !!ex.actual?.sets?.some(Boolean);
 
+// Completed sets in order, e.g. "80kg×8, 72.5kg×5". Empty if none were done.
+export function formatSets(ex) {
+  return (ex.actual?.sets ?? [])
+    .map((isDone, i) => (isDone ? formatSet(ex.actual.weight[i], ex.actual.reps[i]) : null))
+    .filter(Boolean)
+    .join(', ');
+}
+
 // Set-by-set record of what was actually completed. Deliberately no averaging:
 // Coach needs to see where weight or reps tapered off.
 function formatExercise(ex) {
-  const { sets, reps, weight } = ex.actual;
-  const done = sets
-    .map((isDone, i) => (isDone ? formatSet(weight[i], reps[i]) : null))
-    .filter(Boolean);
+  const { sets } = ex.actual;
 
   const p = ex.planned;
   const target = p ? ` (planned ${p.sets}×${p.reps}${p.weight > 0 ? ` @ ${p.weight}kg` : ''})` : '';
-  const missed = sets.length - done.length;
+  const missed = sets.length - sets.filter(Boolean).length;
   const missedNote = missed > 0 ? ` (${missed} of ${sets.length} sets not completed)` : '';
 
-  return `${ex.name}${target}: ${done.join(', ')}${missedNote}`;
+  return `${ex.name}${target}: ${formatSets(ex)}${missedNote}`;
 }
 
 export function formatWorkoutPrompt(workoutName, exercises, newPRs = []) {

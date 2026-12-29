@@ -19,6 +19,7 @@ import WeightModal from './WeightModal';
 import MeasurementModal from './MeasurementModal';
 import MealLogger from './MealLogger';
 import WorkoutLogger from './WorkoutLogger';
+import TodayEnergyCard from './garmin/TodayEnergyCard';
 import GoalCard from './GoalCard';
 import SecondaryMetricStrip from './SecondaryMetricStrip';
 import { useMeasurementHistory } from '../hooks/useMeasurementHistory';
@@ -371,6 +372,9 @@ export default function Dashboard({ onNavigate, onOpenCoach }) {
           </button>
         )}
       </div>
+
+      {/* Garmin burn against food eaten (only with a Garmin key) */}
+      <TodayEnergyCard eaten={todaysTotals.calories} eatTarget={calorieTarget} />
 
       {/* Nutrition Trackers */}
       <div className="grid grid-cols-2 gap-3">

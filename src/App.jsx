@@ -9,6 +9,7 @@ import Nutrition from './components/Nutrition';
 import Doc from './components/Doc';
 import OnboardingWizard from './components/OnboardingWizard';
 import { useUserProfile } from './hooks/useUserProfile';
+import { useGarminAutoRefresh } from './hooks/useGarmin';
 
 const NAV_ITEMS = [
   { id: 'dashboard', label: 'Home', icon: LayoutDashboard },
@@ -25,6 +26,7 @@ const MORE_ITEMS = [
 ];
 
 function App() {
+  useGarminAutoRefresh();
   const { profile } = useUserProfile();
   const needsOnboarding = !profile.onboardingComplete;
 
