@@ -1,4 +1,5 @@
 // @vitest-environment node
+/* global Buffer */
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import worker, { ReminderDevice, nextDue, vapidHeader } from '../../reminders/index.js';
 
