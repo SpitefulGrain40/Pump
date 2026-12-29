@@ -1,4 +1,4 @@
-const CACHE_NAME = 'pump-20261229-184401-test';
+const CACHE_NAME = 'pump-20261229-194120-test';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
