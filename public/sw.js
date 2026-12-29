@@ -60,3 +60,29 @@ self.addEventListener('fetch', (event) => {
     })
   );
 });
+
+// Food reminders. The push carries no content, so the message is written here.
+self.addEventListener('push', (event) => {
+  const hour = new Date().getHours();
+  const meal = hour < 11 ? 'breakfast' : hour < 16 ? 'lunch' : 'dinner';
+  event.waitUntil(self.registration.showNotification('Pump', {
+    body: `Time to log your ${meal}?`,
+    icon: 'icon-192.png',
+    badge: 'icon-192.png',
+    tag: 'food-reminder',
+  }));
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const scope = self.registration.scope;
+  event.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windows) => {
+    // Only this app's own page: the test site lives underneath the live one.
+    const open = windows.find((w) => [scope, `${scope}index.html`].includes(w.url.split(/[?#]/)[0]));
+    if (open) {
+      open.postMessage({ type: 'log-meal' });
+      return open.focus();
+    }
+    return self.clients.openWindow('./?log=meal');
+  }));
+});

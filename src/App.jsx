@@ -10,6 +10,8 @@ import Doc from './components/Doc';
 import OnboardingWizard from './components/OnboardingWizard';
 import { useUserProfile } from './hooks/useUserProfile';
 import { useGarminAutoRefresh } from './hooks/useGarmin';
+import { useReminderActions } from './hooks/useReminderActions';
+import MealLogger from './components/MealLogger';
 
 const NAV_ITEMS = [
   { id: 'dashboard', label: 'Home', icon: LayoutDashboard },
@@ -27,6 +29,7 @@ const MORE_ITEMS = [
 
 function App() {
   useGarminAutoRefresh();
+  const { logRequested, clearLogRequest } = useReminderActions();
   const { profile } = useUserProfile();
   const needsOnboarding = !profile.onboardingComplete;
 
@@ -109,6 +112,9 @@ function App() {
           <MessageCircle size={22} className="text-bg" />
         </button>
       )}
+
+      {/* Opened by tapping a food reminder */}
+      {logRequested && <MealLogger onClose={clearLogRequest} />}
 
       {/* Coach modal overlay — slide up over current tab */}
       {showCoachModal && (

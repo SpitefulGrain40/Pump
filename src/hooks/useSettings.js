@@ -1,5 +1,6 @@
 import { useLocalStorage } from './useLocalStorage';
 import { upgradeModelId } from '../utils/models';
+import { disableReminders } from '../services/reminders';
 import { DEFAULT_AI_SETTINGS } from '../utils/dataSchemas';
 import { useEffect } from 'react';
 
@@ -108,6 +109,7 @@ export function useBackup() {
       // Garmin key and cache are deliberately left out of backups.
       energyOverrides: localStorage.getItem('pump-energy-overrides'),
       checkin: localStorage.getItem('pump-checkin'),
+      reminderTimes: localStorage.getItem('pump-reminder-times'),
     };
 
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
@@ -156,6 +158,7 @@ export function useBackup() {
           ['docSystemPrompt', 'pump-doc-system-prompt'],
           ['energyOverrides', 'pump-energy-overrides'],
           ['checkin', 'pump-checkin'],
+          ['reminderTimes', 'pump-reminder-times'],
           ['coachSystemPrompt', 'pump-coach-system-prompt'],
           // chatHistory LAST: it's the largest and least critical. Strip any
           // base64 images so an old (pre-v2) backup can't blow the quota.
@@ -185,11 +188,15 @@ export function useBackup() {
   };
 
   const clearAllData = () => {
+    // Tell the reminder server to forget this device before its id is erased.
+    disableReminders().catch(() => {});
     const keys = [
       'pump-user-profile',
       'pump-garmin-settings',
       'pump-garmin-cache',
       'pump-checkin',
+      'pump-reminder-times',
+      'pump-reminders',
       'pump-energy-overrides',
       'pump-ai-settings',
       'pump-weight-history',
