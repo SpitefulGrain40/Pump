@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { X, Check, Trophy, Play, Pause, RotateCcw, MessageCircle, ChevronDown, SkipForward } from 'lucide-react';
 import { useWorkoutLogs } from '../hooks/useWorkoutLogs';
 import { useLocalStorage } from '../hooks/useLocalStorage';
-import { formatWorkoutPrompt, markSessionComplete, findReplaceableLog } from '../utils/workoutSession';
+import { formatWorkoutPrompt, markSessionComplete, findReplaceableLog, applyPendingInputs } from '../utils/workoutSession';
 import Coach from './Coach';
 import { format } from 'date-fns';
 
@@ -138,13 +138,17 @@ export default function WorkoutLogger({ workout, onClose, onOpenCoach }) {
 
   const handleFinishWorkout = () => {
     const workoutDate = workout.date || format(new Date(), 'yyyy-MM-dd');
+    const finished = applyPendingInputs(exercises, inputValues);
+    setExercises(finished);
+    setInputValues({});
+
     const existingWorkout = findReplaceableLog(logs, workoutDate, sessionType)
-      || logWorkout(workoutDate, exercises, sessionType);
+      || logWorkout(workoutDate, finished, sessionType);
 
     // completeWorkout filters skipped + zero-set exercises before persisting
     // and before any PR calculation. This prevents the old "Infinity PR" bug
     // (Math.max of empty array → -Infinity, stored as null after JSON round-trip).
-    const prs = completeWorkout(existingWorkout.id, exercises);
+    const prs = completeWorkout(existingWorkout.id, finished);
     // Tick the session off on the schedule now, whatever the user does next.
     setCompletedDays((prev) => markSessionComplete(prev, workoutDate, sessionType));
     setNewPRs(prs);

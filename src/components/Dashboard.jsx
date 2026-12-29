@@ -50,7 +50,7 @@ export default function Dashboard({ onNavigate, onOpenCoach }) {
   const [showWeightModal, setShowWeightModal] = useState(false);
   const [showMeasurementModal, setShowMeasurementModal] = useState(false);
   const [showMealLogger, setShowMealLogger] = useState(false);
-  const [showWorkoutLogger, setShowWorkoutLogger] = useState(false);
+  const [activeWorkout, setActiveWorkout] = useState(null);
   const [backupDismissed, setBackupDismissed] = useState(false);
   const [progressOpen, setProgressOpen] = useState(false);
 
@@ -342,7 +342,12 @@ export default function Dashboard({ onNavigate, onOpenCoach }) {
             </ul>
             {!todaysWorkoutLog?.completedAt && (
               <button
-                onClick={() => setShowWorkoutLogger(true)}
+                onClick={() => setActiveWorkout({
+                  name: todayTemplate.name || todayWorkoutLabel,
+                  exercises: todayTemplate.exercises,
+                  date: todayStr,
+                  sessionType: sessionTypeFor(todaySchedule),
+                })}
                 className="w-full bg-info/20 text-info py-2 rounded-lg font-medium"
               >
                 Start Workout
@@ -578,15 +583,10 @@ export default function Dashboard({ onNavigate, onOpenCoach }) {
       {showWeightModal && <WeightModal onClose={() => setShowWeightModal(false)} />}
       {showMeasurementModal && <MeasurementModal onClose={() => setShowMeasurementModal(false)} />}
       {showMealLogger && <MealLogger onClose={() => setShowMealLogger(false)} />}
-      {showWorkoutLogger && todayTemplate?.exercises?.length > 0 && (
+      {activeWorkout && (
         <WorkoutLogger
-          workout={{
-            name: todayTemplate.name || todayWorkoutLabel,
-            exercises: todayTemplate.exercises,
-            date: todayStr,
-            sessionType: sessionTypeFor(todaySchedule),
-          }}
-          onClose={() => setShowWorkoutLogger(false)}
+          workout={activeWorkout}
+          onClose={() => setActiveWorkout(null)}
           onOpenCoach={onOpenCoach}
         />
       )}

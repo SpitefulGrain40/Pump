@@ -4,6 +4,7 @@ import {
   sessionTypeFor,
   markSessionComplete,
   findReplaceableLog,
+  applyPendingInputs,
 } from './workoutSession';
 
 const bench = {
@@ -79,5 +80,17 @@ describe('findReplaceableLog', () => {
   });
   it('never overwrites a log that has no session recorded', () => {
     expect(findReplaceableLog(logs, '2026-01-02', 'lunch')).toBeUndefined();
+  });
+});
+
+describe('applyPendingInputs', () => {
+  it('commits values still being typed when Finish is held', () => {
+    const out = applyPendingInputs([bench], { '0-2-reps': '4', '0-1-weight': '77.5' });
+    expect(out[0].actual.reps).toEqual([8, 7, 4]);
+    expect(out[0].actual.weight).toEqual([80, 77.5, 72.5]);
+    expect(bench.actual.reps).toEqual([8, 7, 5]);
+  });
+  it('treats a cleared field as zero, like leaving the field does', () => {
+    expect(applyPendingInputs([bench], { '0-0-weight': '' })[0].actual.weight[0]).toBe(0);
   });
 });

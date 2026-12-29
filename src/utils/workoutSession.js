@@ -35,6 +35,22 @@ export function formatWorkoutPrompt(workoutName, exercises, newPRs = []) {
   return sections.join('\n\n');
 }
 
+// Weight/rep boxes only commit when they lose focus, and holding Finish may not
+// move focus on a phone. Apply whatever is still being typed.
+// pending: { "<exercise>-<set>-<reps|weight>": "raw text" }
+export function applyPendingInputs(exercises, pending) {
+  const out = exercises.map((ex) => ({
+    ...ex,
+    actual: { ...ex.actual, reps: [...ex.actual.reps], weight: [...ex.actual.weight] },
+  }));
+  for (const [key, raw] of Object.entries(pending)) {
+    const [exIndex, setIndex, field] = key.split('-');
+    const value = parseFloat(raw);
+    if (out[exIndex]) out[exIndex].actual[field][setIndex] = Number.isNaN(value) ? 0 : value;
+  }
+  return out;
+}
+
 // Which session of the day a schedule entry refers to.
 export function sessionTypeFor(dayEntry) {
   if (dayEntry && typeof dayEntry === 'object' && !dayEntry.lunch && dayEntry.evening) return 'evening';

@@ -70,24 +70,25 @@ export function useLocalStorage(key, defaultValue) {
 export function useLocalStorageArray(key, defaultValue = []) {
   const [items, setItems] = useLocalStorage(key, defaultValue);
 
-  const add = useCallback((item) => {
-    // Write directly to localStorage to ensure it persists even if component unmounts
-    const current = JSON.parse(localStorage.getItem(key) || '[]');
-    const updated = [...current, item];
+  // Array changes are written to storage immediately, not left to the effect:
+  // other instances of the same key must never persist an older version over a
+  // newer one (they would swap values forever), and the caller may unmount.
+  const commit = useCallback((change) => {
+    const updated = change(JSON.parse(localStorage.getItem(key) || '[]'));
     localStorage.setItem(key, JSON.stringify(updated));
     window.dispatchEvent(new CustomEvent(STORAGE_UPDATE_EVENT, { detail: { key } }));
     setItems(updated);
   }, [key, setItems]);
 
+  const add = useCallback((item) => commit((list) => [...list, item]), [commit]);
+
   const update = useCallback((id, updates) => {
-    setItems((prev) =>
-      prev.map((item) => (item.id === id ? { ...item, ...updates } : item))
-    );
-  }, [setItems]);
+    commit((list) => list.map((item) => (item.id === id ? { ...item, ...updates } : item)));
+  }, [commit]);
 
   const remove = useCallback((id) => {
-    setItems((prev) => prev.filter((item) => item.id !== id));
-  }, [setItems]);
+    commit((list) => list.filter((item) => item.id !== id));
+  }, [commit]);
 
   const clear = useCallback(() => setItems([]), [setItems]);
 
