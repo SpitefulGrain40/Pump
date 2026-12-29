@@ -10,6 +10,7 @@
     "preview": "vite preview",
     "deploy": "npm run build && node scripts/deploy.cjs",
     "deploy:test": "npm run build && node scripts/deploy-test.cjs",
+    "deploy:satis": "npm run build && node scripts/deploy-satis.cjs",
     "build:cofid": "node scripts/build-cofid.cjs",
     "test": "vitest run",
     "test:watch": "vitest"

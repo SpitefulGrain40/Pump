@@ -1,0 +1,12 @@
+# The Satis test site: static files only, on its own address so it shares no
+# saved data or caches with the live app. Deploy with `npm run deploy:satis`.
+name = "satis-test"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+[assets]
+directory = "../dist"
+# Serve /index.html itself. By default Cloudflare redirects it to /, and a
+# service worker can't answer a page load with a redirected copy when offline.
+# scripts/deploy-satis.cjs adds a _redirects rule so / works too.
+html_handling = "none"

@@ -3,6 +3,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import relay from '../../relay/index.js';
 
 const ORIGIN = 'https://spitefulgrain40.github.io';
+const SATIS_TEST = 'https://satis-test.spitefulgrain40.workers.dev';
 const req = (query = 'from=2026-12-01&to=2026-12-02', { method = 'GET', origin = ORIGIN, key = 'k' } = {}) =>
   new Request(`https://relay.test/data?${query}`, {
     method,
@@ -36,6 +37,10 @@ describe('relay', () => {
     expect(ok.headers.get('Access-Control-Allow-Origin')).toBe(ORIGIN);
     const bad = await relay.fetch(req(undefined, { method: 'OPTIONS', origin: 'https://evil.example' }));
     expect(bad.headers.get('Access-Control-Allow-Origin')).toBeNull();
+  });
+  it('allows the Satis test site', async () => {
+    const res = await relay.fetch(req(undefined, { method: 'OPTIONS', origin: SATIS_TEST }));
+    expect(res.headers.get('Access-Control-Allow-Origin')).toBe(SATIS_TEST);
   });
   it('rejects a missing key and an over-long or malformed range without calling Garmin', async () => {
     const fetchMock = mockGarmin();

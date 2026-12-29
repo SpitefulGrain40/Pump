@@ -17,6 +17,8 @@ export default defineConfig([
     '.deploy-master-worktree/**',
     '.gh-pages-test-worktree/**',
     '.superpowers/**',
+    // Local design handover (git-ignored), not source.
+    'satis-handover/**',
   ]),
   {
     files: ['**/*.{js,jsx}'],

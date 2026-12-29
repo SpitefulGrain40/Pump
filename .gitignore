@@ -34,3 +34,10 @@ dist-ssr
 
 # CoFID source workbook (only the generated JSON is committed)
 scripts/cofid-source.xlsx
+
+# Satis handover material and app backups (public repo: never commit)
+satis-handover/
+pump-backup*.json
+
+# Wrangler local working files
+.wrangler/

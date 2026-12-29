@@ -3,7 +3,12 @@
 
 const GARMIN = 'https://personal.connectapi.garmin.com';
 const TOKEN_PATH = '/personalapitoken-service/personal-api/personal-api-key/token';
-const ORIGINS = ['https://spitefulgrain40.github.io', 'http://localhost:5173', 'http://localhost:4173'];
+const ORIGINS = [
+  'https://spitefulgrain40.github.io',
+  'https://satis-test.spitefulgrain40.workers.dev',
+  'http://localhost:5173',
+  'http://localhost:4173',
+];
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const MAX_DAYS = 31;
 

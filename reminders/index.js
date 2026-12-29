@@ -2,7 +2,12 @@
 // reminder. Stores only the push address, times, time zone and when a meal was
 // last logged. Pushes carry no content: the app's service worker words them.
 
-const ORIGINS = ['https://spitefulgrain40.github.io', 'http://localhost:5173', 'http://localhost:4173'];
+const ORIGINS = [
+  'https://spitefulgrain40.github.io',
+  'https://satis-test.spitefulgrain40.workers.dev',
+  'http://localhost:5173',
+  'http://localhost:4173',
+];
 // Contact claim for push services: the app's address, not anyone's email.
 const CONTACT = 'https://spitefulgrain40.github.io/Pump/';
 // Only real push services are ever called, whatever a caller sends.

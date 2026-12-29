@@ -7,6 +7,7 @@ const at = (iso) => Date.parse(iso);
 const iso = (ms) => new Date(ms).toISOString();
 const ENDPOINT = 'https://fcm.googleapis.com/fcm/send/abc';
 const ORIGIN = 'https://spitefulgrain40.github.io';
+const SATIS_TEST = 'https://satis-test.spitefulgrain40.workers.dev';
 const DEVICE = 'd'.repeat(43);
 
 async function keys() {
@@ -183,5 +184,10 @@ describe('the worker', () => {
     expect((await call(env(), { origin: 'https://evil.example' })).status).toBe(403);
     expect((await call(env(), { body: { deviceId: 'short' } })).status).toBe(400);
     expect((await call(env(), { path: '/other' })).status).toBe(404);
+  });
+  it('serves the Satis test site', async () => {
+    const res = await call(env(), { origin: SATIS_TEST });
+    expect(res.status).toBe(200);
+    expect(res.headers.get('Access-Control-Allow-Origin')).toBe(SATIS_TEST);
   });
 });
