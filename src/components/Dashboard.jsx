@@ -21,6 +21,7 @@ import MealLogger from './MealLogger';
 import WorkoutLogger from './WorkoutLogger';
 import TodayEnergyCard from './garmin/TodayEnergyCard';
 import GoalCard from './GoalCard';
+import CheckinCard from './CheckinCard';
 import SecondaryMetricStrip from './SecondaryMetricStrip';
 import { useMeasurementHistory } from '../hooks/useMeasurementHistory';
 
@@ -260,6 +261,8 @@ export default function Dashboard({ onNavigate, onOpenCoach }) {
           </div>
         </div>
       )}
+
+      <CheckinCard onOpenCoach={onOpenCoach} />
 
       {/* Goal-driven dashboard */}
       <GoalCard profile={profile} data={metricData} />
