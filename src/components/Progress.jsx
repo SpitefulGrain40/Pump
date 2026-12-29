@@ -43,6 +43,7 @@ import ScoreRing from './progress/ScoreRing';
 import InfoToggle from './progress/InfoToggle';
 import ExpandableRow from './progress/ExpandableRow';
 import SparklineSVG from './progress/SparklineSVG';
+import GarminProgress from './garmin/GarminProgress';
 
 ChartJS.register(
   CategoryScale, LinearScale, PointElement, LineElement,
@@ -501,6 +502,9 @@ export default function Progress() {
           </div>
         </Card>
       </section>
+
+      {/* ── Garmin (only with a key) ── */}
+      <GarminProgress />
 
       {/* ── Section 3: Records ── */}
       <section>

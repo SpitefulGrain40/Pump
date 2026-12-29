@@ -1,3 +1,4 @@
+import { upgradeModelId, textFromContent } from '../../utils/models.js';
 const OPENROUTER_URL = 'https://openrouter.ai/api/v1/chat/completions';
 const ANTHROPIC_URL = 'https://api.anthropic.com/v1/messages';
 const CLI_PROXY_URL = 'http://localhost:3141/chat';
@@ -10,6 +11,16 @@ function sanitizeKey(key) {
 // Client-side tools Coach can call to look up historical data on demand.
 // The frontend executes these (localStorage reads) and returns results so
 // Claude can answer with real data rather than guessing.
+// Offered only when the user has switched on "Let Coach see Garmin data".
+export const GARMIN_TOOL = {
+  name: 'get_garmin_summary',
+  description: "Get calories burned per day (resting and active) and recorded sessions from the user's Garmin watch. Call when discussing calorie burn, energy balance, the actual deficit, or training load.",
+  input_schema: {
+    type: 'object',
+    properties: { days: { type: 'number', description: 'How many days back, up to 28. Default 7.' } }
+  }
+};
+
 export const COACH_TOOLS = [
   {
     name: 'get_nutrition_history',
@@ -157,10 +168,10 @@ export async function sendToAnthropic(apiKey, model, messages, systemPrompt, opt
   });
 
   const body = {
-    model: model || 'claude-sonnet-4-6',
-    // Bumped from 1024. Coach answers were truncating mid-thought. 4096 is a
-    // safe non-streaming default (well under SDK 10-min timeout window).
-    max_tokens: opts.maxTokens || 4096,
+    model: upgradeModelId(model),
+    // Current models think before answering and that counts towards this limit.
+    // 16000 leaves room while staying safe for a non-streaming request.
+    max_tokens: opts.maxTokens || 16000,
     messages: formattedMessages,
   };
 
@@ -196,6 +207,9 @@ export async function sendToAnthropic(apiKey, model, messages, systemPrompt, opt
   let currentMessages = [...formattedMessages];
   const totalUsage = { input: 0, output: 0, cacheRead: 0, cacheCreate: 0 };
 
+  let pausedText = '';
+  let pauses = 0;
+
   while (true) {
     const response = await fetch(ANTHROPIC_URL, {
       method: 'POST',
@@ -214,9 +228,18 @@ export async function sendToAnthropic(apiKey, model, messages, systemPrompt, opt
     totalUsage.cacheRead += data.usage?.cache_read_input_tokens || 0;
     totalUsage.cacheCreate += data.usage?.cache_creation_input_tokens || 0;
 
+    // A long web search can pause mid-turn: send the blocks back to carry on.
+    if (data.stop_reason === 'pause_turn' && pauses++ < 5) {
+      pausedText += (data.content || []).filter((b) => b.type === 'text').map((b) => b.text).join('');
+      currentMessages = [...currentMessages, { role: 'assistant', content: data.content }];
+      continue;
+    }
+
     if (data.stop_reason !== 'tool_use' || !opts.toolExecutor) {
-      const textBlocks = (data.content || []).filter((b) => b.type === 'text');
-      const content = textBlocks.map((b) => b.text).join('').trim();
+      let content = (pausedText + textFromContent(data.content)).trim();
+      if (!content && data.stop_reason === 'refusal') content = 'Claude declined to answer that one. Try rephrasing it.';
+      if (!content && data.stop_reason === 'max_tokens') content = 'The reply was cut off before any text. Please try again.';
+      if (!content) content = 'No reply came back. Please try again.';
       return { content, usage: totalUsage, stopReason: data.stop_reason };
     }
 
@@ -250,7 +273,7 @@ export async function sendToCLI(model, messages, systemPrompt) {
   const response = await fetch(CLI_PROXY_URL, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ messages, systemPrompt, model: model || 'claude-sonnet-4-6' }),
+    body: JSON.stringify({ messages, systemPrompt, model: upgradeModelId(model) }),
   });
 
   if (!response.ok) {
@@ -267,7 +290,7 @@ export async function sendMessage(settings, messages, systemPrompt, opts = {}) {
 
   if (provider === 'cli') {
     // CLI proxy is one-shot — no tool-use loop support
-    return sendToCLI(anthropicModel || 'claude-sonnet-4-6', messages, systemPrompt);
+    return sendToCLI(upgradeModelId(anthropicModel), messages, systemPrompt);
   } else if (provider === 'openrouter') {
     if (!openrouterKey) throw new Error('OpenRouter API key not configured');
     // OpenRouter tool support varies by model — skip for now

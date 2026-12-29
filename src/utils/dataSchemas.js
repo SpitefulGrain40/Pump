@@ -54,16 +54,17 @@ export const DEFAULT_AI_SETTINGS = {
   openrouterKey: '',
   anthropicKey: '',
   model: 'anthropic/claude-haiku-4-5-20251001',
-  anthropicModel: 'claude-sonnet-4-6',
+  anthropicModel: 'claude-sonnet-5-6',
   // Enable Anthropic's server-side web search tool for Coach (~$0.01/search,
   // up to 3 per response). Lets Coach look up macros/info without users
   // pasting URLs. No-op for OpenRouter / CLI providers.
   enableWebSearch: true,
 };
 
-export const createWorkoutLog = (date, exercises) => ({
+export const createWorkoutLog = (date, exercises, sessionType = 'lunch') => ({
   id: `workout-${date}-${Date.now()}`,
   date,
+  sessionType,
   exercises,
   completedAt: null,
   notes: '',

@@ -234,48 +234,6 @@ export default function Schedule({ onNavigate, onOpenCoach }) {
     setActiveWorkout(null);
   };
 
-  const handleWorkoutComplete = (exercises, newPRs) => {
-    if (!activeWorkout) return;
-
-    // Mark the session as complete
-    setCompletedDays(prev => ({
-      ...prev,
-      [activeWorkout.date]: {
-        ...prev[activeWorkout.date],
-        [activeWorkout.sessionType]: true
-      }
-    }));
-
-    // Build workout summary for Coach
-    const summary = exercises.map(ex => {
-      const completedSets = ex.actual.sets.filter(Boolean).length;
-      const avgWeight = ex.actual.weight.reduce((a, b) => a + b, 0) / ex.actual.weight.length;
-      const avgReps = ex.actual.reps.reduce((a, b) => a + b, 0) / ex.actual.reps.length;
-      // Preserve the actual weight lifted (to the nearest 0.001) — don't round up to
-      // a whole number, which misreports e.g. 22.5kg as 23kg in the Coach summary.
-      const shownWeight = Math.round(avgWeight * 1000) / 1000;
-      return `${ex.name}: ${completedSets} sets, ~${Math.round(avgReps)} reps @ ${shownWeight}kg`;
-    }).join('\n');
-
-    const prText = newPRs.length > 0
-      ? `\n\nNew PRs: ${newPRs.map(pr => `${pr.name} ${pr.weight}kg`).join(', ')}`
-      : '';
-
-    const coachPrompt = `Just finished my ${activeWorkout.name} workout:\n\n${summary}${prText}\n\nHow did I do? Any feedback on my performance?`;
-
-    // Store prompt for Coach to pick up
-    localStorage.setItem('pump-pending-coach-prompt', coachPrompt);
-
-    setActiveWorkout(null);
-
-    // Navigate to Coach (prefer modal)
-    if (onOpenCoach) {
-      onOpenCoach();
-    } else if (onNavigate) {
-      onNavigate('coach');
-    }
-  };
-
   const renderDayCard = (day) => {
     const dayData = resolveDaySchedule(profile, schedule, day.date);
     const display = getDayDisplay(dayData);
@@ -767,7 +725,6 @@ export default function Schedule({ onNavigate, onOpenCoach }) {
         <WorkoutLogger
           workout={activeWorkout}
           onClose={handleWorkoutClose}
-          onComplete={handleWorkoutComplete}
           onOpenCoach={onOpenCoach}
         />
       )}

@@ -8,6 +8,8 @@ import { useNutritionLogs } from '../hooks/useNutritionLogs';
 import { useWorkoutLogs, useWorkoutSchedule, useWorkoutTemplates } from '../hooks/useWorkoutLogs';
 import { useWeightHistory } from '../hooks/useWeightHistory';
 import { useMeasurementHistory } from '../hooks/useMeasurementHistory';
+import { readSettings as readGarminSettings, readCache as readGarminCache } from '../services/garmin';
+import { summariseForCoach } from '../utils/energy';
 import {
   sendMessage,
   buildCoachSystemPrompt,
@@ -15,6 +17,7 @@ import {
   buildPerformanceContext,
   parseAICommands,
   COACH_TOOLS,
+  GARMIN_TOOL,
 } from '../services/ai';
 import {
   calculateBodyFatNavy,
@@ -504,6 +507,7 @@ export default function Coach() {
       const messagesWithBoundaries = [];
       let lastDate = null;
       for (const m of chatMessages) {
+        if (!m.content && !m.image) continue;
         const msgDate = m.timestamp ? format(new Date(m.timestamp), 'yyyy-MM-dd') : today;
         if (lastDate && msgDate !== lastDate) {
           messagesWithBoundaries.push({
@@ -524,6 +528,12 @@ export default function Coach() {
         const cutoff = (days, max) => subDays(today, cap(days, max) || max);
 
         switch (name) {
+          case 'get_garmin_summary': {
+            const garmin = readGarminSettings();
+            if (!garmin.apiKey || !garmin.shareWithCoach) return { error: 'Garmin sharing is switched off' };
+            const span = cap(Number(input.days) || 7, 28);
+            return summariseForCoach(readGarminCache(), span, format(today, 'yyyy-MM-dd'));
+          }
           case 'get_nutrition_history': {
             const since = cutoff(input.days || 14, 90);
             const byDay = {};
@@ -592,7 +602,9 @@ export default function Coach() {
       };
 
       const response = await sendMessage(aiSettings, messagesWithBoundaries, systemPrompt, {
-        tools: COACH_TOOLS,
+        tools: readGarminSettings().apiKey && readGarminSettings().shareWithCoach
+          ? [...COACH_TOOLS, GARMIN_TOOL]
+          : COACH_TOOLS,
         toolExecutor,
       });
       const { commands, cleanContent } = parseAICommands(response.content);
