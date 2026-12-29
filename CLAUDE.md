@@ -10,7 +10,7 @@ Pump is a personal, privacy-first PWA for holistic health tracking and AI coachi
 
 The philosophy is that mind and body health are equally important and need to be tracked together to get real results. The AI coach knows your full context — schedule, workouts, nutrition, weight trend, injuries — and gives joined-up advice rather than siloed responses.
 
-**This is a personal-use app**, not a SaaS product. All data lives in the user's own browser (localStorage). No backend, no accounts, no server. Users bring their own Anthropic or OpenRouter API key.
+**This is a personal-use app**, not a SaaS product. All data lives in the user's own browser (localStorage). No accounts and no stored server-side data; the one server piece is a stateless relay for Garmin (below). Users bring their own Anthropic or OpenRouter API key, and optionally their own Garmin Personal API key.
 
 **Live app**: https://spitefulgrain40.github.io/Pump/
 
@@ -32,7 +32,7 @@ The philosophy is that mind and body health are equally important and need to be
 
 ### Key Architectural Decisions
 
-**No backend, ever.** Every feature is designed to work entirely client-side. This means no auth, no user accounts, no server costs, no data privacy concerns. The tradeoff is no cross-device sync (backup/restore is manual).
+**Client-side first; one stateless relay.** Everything works client-side except Garmin, whose Personal API rejects browser calls (CORS preflight 403, tested 2026-12-29). `relay/` is a Cloudflare Worker (`pump-garmin-relay`) that takes the caller's own Garmin key, fetches 28 days of daily calories and activities, returns only the fields the app uses, and stores and logs nothing. CORS is limited to the live site and localhost. Do not add storage or logging to it. Deploy: `npx wrangler@latest deploy --config relay/wrangler.toml` (test and live app share this one relay, so change it compatibly). No accounts, no cross-device sync (backup/restore is manual).
 
 **localStorage as the database.** All data is persisted via a custom `useLocalStorage` hook that emits custom events on writes, enabling cross-component sync without a state management library like Redux. **Pitfall (fixed 2026-07-10, see Known Quirks):** `useLocalStorage`'s plain state setter only persists via a `useEffect`, which requires the component to re-render before it fires — a setter call immediately followed by that same component unmounting (e.g. a modal calling `onClose()` right after updating state) can be silently lost, because the unmount happens in the same React batch and the effect never runs. Any setter that a self-closing component calls (like `useUserProfile`'s `updateProfile`) should write to localStorage synchronously first — the same pattern `useLocalStorageArray.add()` already uses — not rely on the effect alone.
 
@@ -215,6 +215,19 @@ public/
 
 ---
 
+## Garmin
+
+- Data: `services/garmin.js` (fetch, cache, back-off), `hooks/useGarmin.js` (auto-refresh on open and return, mounted once in App), `utils/energy.js` (burned vs eaten rules), `utils/garminSessions.js` (matching Pump logs to watch sessions), `components/garmin/` (Home card, Food tile, Progress views, Settings).
+- Keys `pump-garmin-settings` (API key, share-with-Coach) and `pump-garmin-cache` are **deliberately left out of backups**. `pump-energy-overrides` (days switched in/out of the weekly deficit) is backed up.
+- A day counts towards the deficit only if fully synced and at least half the calorie target was logged (or switched on by hand). The food target does **not** move with training: a TDEE-based target already includes it.
+- Watch strength sessions carry no sets, so sets come from Pump's logs.
+- Coach gets `get_garmin_summary` only when "Let Coach see Garmin data" is on (off by default; Anthropic provider only).
+- Designs: `specs/2026-12-29-garmin-energy-and-workouts-design.md`.
+
+## Claude models
+
+`utils/models.js` holds the newest model id per family; saved choices are matched by family and follow it. Current models think by default: read replies by block type (`textFromContent`), disable thinking on small Haiku calls, and check the migration guide before bumping ids. Never save a refused or truncated reply as memory (`isUsableSummary`).
+
 ## AI Commands
 
 Coach embeds structured commands in responses which the frontend parses and executes:
@@ -381,7 +394,14 @@ The service worker uses a stamped cache name (`pump-YYYYMMDD-HHMMSS`, date **and
 
 ---
 
-## Current State (as of 2026-07-07)
+## Current State (as of 2026-12-29)
+
+- **Garmin** calories, deficit and training views; burned-vs-eaten on the Food tab.
+- **Workouts:** finishing ticks the schedule session from Home or Schedule; "Done, no review" option; Coach receives every completed set, not averages; Home starts the customised template.
+- **Latest Claude models** (Sonnet/Opus 5.6, Haiku 5.5, Fable 5.2).
+- **Not built yet:** goal check-in prompt, food-logging reminders.
+
+## Earlier state (2026-07-07)
 
 ### Completed & Working
 - **Goal-driven dashboard** — two-axis model: training **intent** (cut/recomp/bulk/maintain) + **primary metric** (weight/lean-mass/body-fat/waist/strength). GoalCard hero on Home + Progress, secondary-metric strip, per-metric optional target+date.
@@ -397,7 +417,7 @@ The service worker uses a stamped cache name (`pump-YYYYMMDD-HHMMSS`, date **and
 - **Coach AI with client-side tool use** (Anthropic provider) — 8 on-demand tools replace static data dumps in the system prompt (~40% prompt reduction): `get_nutrition_history`, `get_meal_items`, `get_workout_history`, `get_pr_records`, `get_weight_history`, `get_workout_templates`, `get_performance_summary`, `lookup_nutrition`. Coach fetches only what the conversation needs.
 - Coach AI: command execution, image attachments (camera + gallery), URL fetching, web search, chat search
 - **Quick prompt pills always visible** (horizontal scroll strip) — not just on empty chat
-- Doc AI therapy companion with two-tier session memory (Sonnet 4.6, not Opus)
+- Doc AI therapy companion with two-tier session memory (latest Sonnet, not Opus)
 - **Progress tab (redesigned)** — three goal-adaptive sections, all logic in `utils/progressCalcs.js` with SVG components in `components/progress/`:
   - **Outcomes** — `CompositionBar` (lean/fat mass stacked bar + body-fat-vs-goal meter, tap a segment for exact figures), `ForecastChart` (single-metric linear-regression projection with axis numbers, labelled goal line, and a plain-language reason when it can't project: no target / <3 measurements in 28 days / trend moving away), and expandable sub-metric sparklines (bodyfat/leanmass/weight/waist) with axis labels + tap-a-point tooltips.
   - **Drivers — consistency model** — each ring is a rolling 7-day hit rate shown as a %, with a ▲/▼ vs 30 days ago; expand for the 30-day trend line + month-over-month change. **Workouts scored against the schedule** (completed ÷ scheduled sessions via `workoutScheduleConsistency` + `resolveDaySchedule`; rest/family days excluded, falls back to days-in-window when no cycle is configured). Protein/Calories count an unlogged day as a miss. Volume = last-30-days load vs previous 30.
