@@ -1,0 +1,8 @@
+name = "pump-garmin-relay"
+main = "index.js"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+# Requests carry personal Garmin keys: keep request logging off.
+[observability]
+enabled = false
