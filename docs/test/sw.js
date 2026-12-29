@@ -1,4 +1,4 @@
-const CACHE_NAME = 'pump-20261229-201723-test';
+const CACHE_NAME = 'pump-20261229-205609-test';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
@@ -36,12 +36,13 @@ self.addEventListener('fetch', (event) => {
   if (url.pathname.endsWith('/') || url.pathname.endsWith('index.html')) {
     event.respondWith(
       fetch(event.request).then((response) => {
-        if (response.ok) {
+        if (response.ok && !url.search) {
           const clone = response.clone();
           caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
         }
         return response;
-      }).catch(() => caches.match(event.request))
+        // Offline, a link such as ?log=meal still opens the saved page.
+      }).catch(() => caches.match(event.request, { ignoreSearch: true }))
     );
     return;
   }
@@ -59,4 +60,29 @@ self.addEventListener('fetch', (event) => {
       return cached || fetchPromise;
     })
   );
+});
+
+// Food reminders. The push carries no content, so the message is written here.
+self.addEventListener('push', (event) => {
+  const hour = new Date().getHours();
+  const meal = hour < 11 ? 'breakfast' : hour < 16 ? 'lunch' : 'dinner';
+  event.waitUntil(self.registration.showNotification('Pump', {
+    body: `Time to log your ${meal}?`,
+    icon: 'icon-192.png',
+    tag: 'food-reminder',
+  }));
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const scope = self.registration.scope;
+  event.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windows) => {
+    // Only this app's own page: the test site lives underneath the live one.
+    const open = windows.find((w) => [scope, `${scope}index.html`].includes(w.url.split(/[?#]/)[0]));
+    if (open) {
+      open.postMessage({ type: 'log-meal' });
+      return open.focus();
+    }
+    return self.clients.openWindow('./?log=meal');
+  }));
 });
