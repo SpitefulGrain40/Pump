@@ -1,12 +1,14 @@
 import { describe, it, expect } from 'vitest';
 import {
-  DEFAULT_CHECKIN, isCheckinDue, isCheckinActive, startCheckin, completeCheckin,
-  snoozeCheckin, splitCommands, describeChanges, supersede, isProposalOpen,
+  DEFAULT_CHECKIN, isCheckinDue, isCheckinActive, startCheckin, touchCheckin, markReviewed,
+  completeCheckin, snoozeCheckin, splitCommands, describeChanges, mergeDayFigures,
+  supersede, isProposalOpen,
 } from './checkin';
 import { parseAICommands } from '../services/ai/context';
 
 const NOW = new Date('2026-12-29T12:00:00').getTime();
 const DAY = 864e5;
+const HOUR = 36e5;
 
 describe('when a check-in is due', () => {
   it('needs some food history, then is due if never done', () => {
@@ -21,53 +23,98 @@ describe('when a check-in is due', () => {
     expect(isCheckinDue(later, NOW + 2 * DAY, 9)).toBe(false);
     expect(isCheckinDue(later, NOW + 3 * DAY, 9)).toBe(true);
   });
-  it('is active for a day after starting, until completed', () => {
+  it('stays open while the conversation carries on, and closes after a quiet day', () => {
     const started = startCheckin(DEFAULT_CHECKIN, NOW);
-    expect(isCheckinActive(started, NOW + 23 * 36e5)).toBe(true);
-    expect(isCheckinDue(started, NOW, 9)).toBe(false);
-    expect(isCheckinActive(started, NOW + 25 * 36e5)).toBe(false);
-    expect(isCheckinActive(completeCheckin(started, NOW), NOW)).toBe(false);
+    const replied = touchCheckin(started, NOW + 23 * HOUR);
+    expect(isCheckinActive(replied, NOW + 30 * HOUR)).toBe(true);
+    expect(isCheckinActive(replied, NOW + 48 * HOUR)).toBe(false);
+    expect(isCheckinActive(completeCheckin(replied, NOW), NOW)).toBe(false);
+  });
+  it('keeps holding after Apply, and is not due again straight after', () => {
+    const reviewed = markReviewed(startCheckin(DEFAULT_CHECKIN, NOW), NOW);
+    expect(isCheckinActive(reviewed, NOW + HOUR)).toBe(true);
+    expect(isCheckinDue(reviewed, NOW + 2 * DAY, 9)).toBe(false);
   });
 });
 
 describe('holding changes for approval', () => {
-  const commands = [
-    { type: 'LOG_WEIGHT', data: { weight: 90 } },
-    { type: 'UPDATE_PROFILE', data: { calorieTarget: { min: 2400, max: 2600 }, goal: { intent: 'bulk' }, name: 'X' } },
-    { type: 'SET_TEMPLATE', data: { template: 'push', exercises: [] } },
-    { type: 'CHECKIN_COMPLETE', data: {} },
-  ];
   it('holds nothing outside a check-in', () => {
-    const out = splitCommands(commands.slice(0, 3), false);
-    expect(out.run).toHaveLength(3);
-    expect(out.held).toEqual([]);
+    const commands = [{ type: 'UPDATE_PROFILE', data: { goal: {} } }, { type: 'SET_CYCLE_START', data: {} }];
+    expect(splitCommands(commands, false)).toMatchObject({ run: commands, held: [], dropped: [] });
   });
-  it('runs logs, holds changes and keeps only approved profile fields', () => {
-    const out = splitCommands(commands, true);
-    expect(out.run.map((c) => c.type)).toEqual(['LOG_WEIGHT']);
-    expect(out.held.map((c) => c.type)).toEqual(['UPDATE_PROFILE', 'SET_TEMPLATE']);
-    expect(out.held[0].data).toEqual({ calorieTarget: { min: 2400, max: 2600 } });
+  it('records facts at once, holds targets and reports what it left out', () => {
+    const out = splitCommands([
+      { type: 'LOG_WEIGHT', data: { weight: 90 } },
+      { type: 'UPDATE_PROFILE', data: { calorieTarget: { min: 2400, max: 2600 }, waistCircumference: 90, goal: { intent: 'bulk' } } },
+      { type: 'CHECKIN_COMPLETE', data: {} },
+    ], true);
+    expect(out.run).toEqual([
+      { type: 'LOG_WEIGHT', data: { weight: 90 } },
+      { type: 'UPDATE_PROFILE', data: { waistCircumference: 90 } },
+    ]);
+    expect(out.held).toEqual([{ type: 'UPDATE_PROFILE', data: { calorieTarget: { min: 2400, max: 2600 } } }]);
+    expect(out.dropped).toEqual(['goal (change it in Settings)']);
     expect(out.finished).toBe(true);
   });
-  it('drops a profile change with nothing allowed or a malformed target', () => {
-    const out = splitCommands([{ type: 'UPDATE_PROFILE', data: { calorieTarget: { min: 'lots' }, age: 3 } }], true);
+  it('only lets a check-in change a day\'s calories and protein, not its workouts', () => {
+    const out = splitCommands([
+      { type: 'SET_CYCLE_TEMPLATE', data: { 1: { calories: 2400, lunch: { type: 'rest' } }, 2: { lunch: { type: 'push' } } } },
+      { type: 'SET_SCHEDULE', data: { '2027-01-04': { calories: 2500, protein: 180 } } },
+      { type: 'SET_CYCLE_START', data: { date: '2027-01-04' } },
+      { type: 'UPDATE_SCHEDULE', data: { date: '2027-01-04', workoutType: 'rest' } },
+    ], true);
+    expect(out.held).toEqual([
+      { type: 'SET_CYCLE_TEMPLATE', data: { 1: { calories: 2400 } } },
+      { type: 'SET_SCHEDULE', data: { '2027-01-04': { calories: 2500, protein: 180 } } },
+    ]);
+    expect(out.dropped).toContain('rearranging training days (ask outside the check-in)');
+  });
+  it('reports a change it cannot read instead of holding it', () => {
+    const out = splitCommands([
+      { type: 'UPDATE_PROFILE', data: { calorieTarget: { min: 'lots' } } },
+      { type: 'UPDATE_TEMPLATE', data: { template: 'push', action: 'explode' } },
+    ], true);
     expect(out.held).toEqual([]);
+    expect(out.dropped).toHaveLength(2);
+  });
+});
+
+describe('applying day figures', () => {
+  const profile = {
+    schedulePattern: { cycleStart: '2027-01-04', cycleLength: 2, labels: ['A'] },
+    cycleTemplate: { 1: { lunch: { type: 'push' }, calories: 2200 }, 2: { lunch: { type: 'rest' } } },
+  };
+  it('adds figures to the cycle without removing workouts or other days', () => {
+    const merged = mergeDayFigures({ type: 'SET_CYCLE_TEMPLATE', data: { 1: { calories: 2400 } } }, { profile, schedule: {} });
+    expect(merged.data).toEqual({ 1: { lunch: { type: 'push' }, calories: 2400 }, 2: { lunch: { type: 'rest' } } });
+  });
+  it('keeps the workout on a dated day, whether it came from the cycle or a plain entry', () => {
+    const data = { '2027-01-04': { calories: 2500 }, '2027-01-05': { calories: 2100 } };
+    const merged = mergeDayFigures({ type: 'SET_SCHEDULE', data }, { profile, schedule: { '2027-01-05': 'legs' } });
+    expect(merged.data).toEqual({
+      '2027-01-04': { lunch: { type: 'push' }, calories: 2500 },
+      '2027-01-05': { lunch: { type: 'legs' }, calories: 2100 },
+    });
   });
 });
 
 describe('describing a proposal', () => {
-  it('shows old and new values', () => {
+  it('shows every value being approved', () => {
     const profile = { calorieTarget: { min: 2200, max: 2400 }, tdee: 2700 };
     expect(describeChanges([
       { type: 'UPDATE_PROFILE', data: { calorieTarget: { min: 2400, max: 2600 }, tdee: 2990, deficitTarget: 500 } },
-      { type: 'UPDATE_TEMPLATE', data: { template: 'push', action: 'update', exerciseName: 'Bench Press' } },
-      { type: 'SET_SCHEDULE', data: { '2027-01-01': {}, '2027-01-02': {} } },
+      { type: 'UPDATE_TEMPLATE', data: { template: 'push', action: 'update', exerciseName: 'Bench Press', updates: { weight: 85, reps: 6 } } },
+      { type: 'SET_TEMPLATE', data: { template: 'pull', exercises: [{ name: 'Row', sets: 3, reps: 10, weight: 60 }] } },
+      { type: 'SET_SCHEDULE', data: { '2027-01-04': { calories: 2500 } } },
+      { type: 'SET_CYCLE_TEMPLATE', data: { 1: { calories: 2400, protein: 180 } } },
     ], profile)).toEqual([
       'Calorie target: 2200–2400 → 2400–2600 kcal',
       'Daily burn (TDEE): 2700 → 2990 kcal',
       'Daily deficit target: automatic → 500 kcal',
-      'push workout: update Bench Press',
-      'Schedule: 2 days changed',
+      'push workout: update Bench Press (weight 85, reps 6)',
+      'pull workout replaced with: Row 3×10 @ 60kg',
+      '2027-01-04: 2500 kcal',
+      'Cycle day 1: 2400 kcal, 180g protein',
     ]);
   });
 });
@@ -80,16 +127,23 @@ describe('proposals in the chat', () => {
     expect(user).toEqual({ role: 'user', content: 'b' });
   });
   it('can be applied only while pending and fresh', () => {
-    expect(isProposalOpen(pending.proposal, NOW + 36e5)).toBe(true);
-    expect(isProposalOpen(pending.proposal, NOW + 25 * 36e5)).toBe(false);
+    expect(isProposalOpen(pending.proposal, NOW + HOUR)).toBe(true);
+    expect(isProposalOpen(pending.proposal, NOW + 25 * HOUR)).toBe(false);
     expect(isProposalOpen({ ...pending.proposal, status: 'applied' }, NOW)).toBe(false);
   });
 });
 
-describe('the finish marker', () => {
-  it('is parsed and hidden from the reply', () => {
-    const out = parseAICommands('All on track. [CHECKIN_COMPLETE: {}]');
-    expect(out.commands).toEqual([{ type: 'CHECKIN_COMPLETE', data: {} }]);
-    expect(out.cleanContent).toBe('All on track.');
+describe('reading Coach replies', () => {
+  it('parses the finish marker, with or without braces, and hides it', () => {
+    for (const marker of ['[CHECKIN_COMPLETE: {}]', '[CHECKIN_COMPLETE]']) {
+      const out = parseAICommands(`All on track. ${marker}`);
+      expect(out.commands).toEqual([{ type: 'CHECKIN_COMPLETE', data: {} }]);
+      expect(out.cleanContent).toBe('All on track.');
+    }
+  });
+  it('keeps every profile block', () => {
+    const out = parseAICommands('[UPDATE_PROFILE: {"calorieTarget": {"min": 1, "max": 2}}] and [UPDATE_PROFILE: {"proteinTarget": {"min": 3, "max": 4}}]');
+    expect(out.commands).toEqual([{ type: 'UPDATE_PROFILE',
+      data: { calorieTarget: { min: 1, max: 2 }, proteinTarget: { min: 3, max: 4 } } }]);
   });
 });

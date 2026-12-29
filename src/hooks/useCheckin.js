@@ -1,7 +1,7 @@
 import { useLocalStorage } from './useLocalStorage';
 import {
   CHECKIN_KEY, DEFAULT_CHECKIN, isCheckinActive,
-  startCheckin, completeCheckin, snoozeCheckin,
+  startCheckin, completeCheckin, snoozeCheckin, touchCheckin, markReviewed,
 } from '../utils/checkin';
 
 export const readCheckin = () => {
@@ -25,6 +25,8 @@ export function useCheckin() {
     active: isCheckinActive(state),
     start: () => save((s) => startCheckin(s)),
     complete: () => save((s) => completeCheckin(s)),
+    touch: () => save((s) => touchCheckin(s)),
+    reviewed: () => save((s) => markReviewed(s)),
     snooze: () => save((s) => snoozeCheckin(s)),
   };
 }

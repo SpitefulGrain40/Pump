@@ -12,7 +12,7 @@ import { useCheckin, readCheckin } from '../hooks/useCheckin';
 import ProposalCard from './ProposalCard';
 import {
   CHECKIN_REQUEST, isCheckinActive, splitCommands, describeChanges,
-  supersede, isProposalOpen, buildCheckinPrompt,
+  supersede, isProposalOpen, buildCheckinPrompt, mergeDayFigures,
 } from '../utils/checkin';
 import { readSettings as readGarminSettings, readCache as readGarminCache } from '../services/garmin';
 import { summariseForCoach } from '../utils/energy';
@@ -501,6 +501,7 @@ export default function Coach() {
       const context = buildContextFromState(profile, meals, workoutLogs, schedule, weightHistory, completedDays, templates, measurementHistory);
       // Read at send time: a check-in may have started a moment ago.
       const inCheckin = isCheckinActive(readCheckin());
+      if (inCheckin) checkin.touch();
       const garminShared = !!(readGarminSettings().apiKey && readGarminSettings().shareWithCoach);
       const basePrompt = customSystemPrompt
         ? customSystemPrompt
@@ -511,7 +512,7 @@ export default function Coach() {
       const chatMessages = updatedMessages.slice(inCheckin ? -20 : -10).map((m) => ({
         role: m.role,
         content: m.proposal
-          ? `${m.content}\n\n(Proposed changes, ${m.proposal.status}: ${m.proposal.lines.join('; ')})`
+          ? `${m.content}\n\n(Proposed changes, ${m.proposal.status === 'pending' && !isProposalOpen(m.proposal) ? 'expired' : m.proposal.status}: ${m.proposal.lines.join('; ')})`
           : m.content,
         image: m.image,
         timestamp: m.timestamp,
@@ -625,11 +626,12 @@ export default function Coach() {
       const { commands, cleanContent } = parseAICommands(response.content);
       console.log('Parsed commands:', commands);
       // During a check-in, changes wait for the user's approval.
-      const { run, held, finished } = splitCommands(commands, inCheckin);
+      const { run, held, dropped, finished } = splitCommands(commands, inCheckin);
       const executedActions = executeCommands(run);
       console.log('Executed actions:', executedActions);
 
       let assistantContent = cleanContent || (held.length > 0 ? 'Here is what I suggest.' : '');
+      if (dropped.length > 0) assistantContent += `\n\nNot included: ${dropped.join(', ')}.`;
       if (executedActions.length > 0) {
         assistantContent += '\n\n' + executedActions.join('\n');
       }
@@ -670,7 +672,9 @@ export default function Coach() {
   };
 
   const startCheckinNow = () => {
-    checkin.start();
+    if (isLoading) return;
+    // Don't open a check-in (which holds changes) if nothing can answer it.
+    if (isConfigured()) checkin.start();
     handleSend(CHECKIN_REQUEST);
   };
 
@@ -679,9 +683,12 @@ export default function Coach() {
     const status = apply ? 'applied' : 'dismissed';
     const updated = messages.map((m) => (m === message ? { ...m, proposal: { ...m.proposal, status } } : m));
     if (apply) {
-      const done = executeCommands(message.proposal.commands);
-      updated.push({ role: 'assistant', content: done.join('\n') || '✓ Applied', timestamp: Date.now() });
-      checkin.complete();
+      const commands = message.proposal.commands
+        .map((c) => mergeDayFigures(c, { profile, schedule }))
+        .filter(Boolean);
+      const done = executeCommands(commands);
+      updated.push({ role: 'assistant', content: done.join('\n') || 'Nothing needed changing.', timestamp: Date.now() });
+      checkin.reviewed();
     }
     persistMessages(updated);
   };

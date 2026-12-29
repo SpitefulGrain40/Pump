@@ -732,9 +732,10 @@ export function parseAICommands(content) {
     commands.push({ type: 'SET_CYCLE_TEMPLATE', data: cycleTemplateData });
   }
 
-  const profileData = extractJSON(content, '[UPDATE_PROFILE:');
-  if (profileData) {
-    commands.push({ type: 'UPDATE_PROFILE', data: profileData });
+  // Calories and protein often arrive as separate blocks: keep them all.
+  const profileDataList = extractAllJSON(content, '[UPDATE_PROFILE:');
+  if (profileDataList.length > 0) {
+    commands.push({ type: 'UPDATE_PROFILE', data: Object.assign({}, ...profileDataList) });
   }
 
   const saveMemoryDataList = extractAllJSON(content, '[SAVE_MEMORY:');
@@ -754,13 +755,14 @@ export function parseAICommands(content) {
   const measurementDataList = extractAllJSON(content, '[LOG_MEASUREMENT:');
   measurementDataList.forEach(data => commands.push({ type: 'LOG_MEASUREMENT', data }));
 
-  if (extractJSON(content, '[CHECKIN_COMPLETE:')) {
+  const checkinMarker = /\[CHECKIN_COMPLETE(?::\s*\{\s*\})?\]/g;
+  if (checkinMarker.test(content)) {
     commands.push({ type: 'CHECKIN_COMPLETE', data: {} });
   }
 
   // Clean content - remove all command blocks
-  let cleanContent = content;
-  const commandPatterns = ['LOG_MEAL', 'LOG_WEIGHT', 'LOG_WORKOUT', 'UPDATE_SCHEDULE', 'SET_SCHEDULE', 'SET_CYCLE_START', 'SET_CYCLE_TEMPLATE', 'UPDATE_PROFILE', 'SAVE_MEMORY', 'FORGET_MEMORY', 'UPDATE_TEMPLATE', 'SET_TEMPLATE', 'LOG_MEASUREMENT', 'CHECKIN_COMPLETE'];
+  let cleanContent = content.replace(checkinMarker, '');
+  const commandPatterns = ['LOG_MEAL', 'LOG_WEIGHT', 'LOG_WORKOUT', 'UPDATE_SCHEDULE', 'SET_SCHEDULE', 'SET_CYCLE_START', 'SET_CYCLE_TEMPLATE', 'UPDATE_PROFILE', 'SAVE_MEMORY', 'FORGET_MEMORY', 'UPDATE_TEMPLATE', 'SET_TEMPLATE', 'LOG_MEASUREMENT'];
 
   for (const cmd of commandPatterns) {
     const marker = `[${cmd}:`;
