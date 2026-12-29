@@ -224,6 +224,13 @@ public/
 - Coach gets `get_garmin_summary` only when "Let Coach see Garmin data" is on (off by default; Anthropic provider only).
 - Designs: `specs/2026-12-29-garmin-energy-and-workouts-design.md`.
 
+## Goal check-in
+
+- Fortnightly (`utils/checkin.js`, `hooks/useCheckin.js`, Home `CheckinCard`, key `pump-checkin`, backed up). Open until a day passes with no message, including after Apply.
+- **Consent is enforced in code:** during a check-in, commands that change targets, day figures or workouts are held and shown in `ProposalCard`. Only calorie/protein/TDEE/deficit targets, a day's calories and protein (merged in at Apply), and workout templates can change; rearranging training days is refused. If you add a write command, add it to `HELD_TYPES` handling in `splitCommands`.
+- `SET_CYCLE_TEMPLATE` and `SET_SCHEDULE` replace whole days, so never apply a partial day from them without merging (`mergeDayFigures`).
+- Design: `specs/2026-12-29-goal-checkin-design.md`.
+
 ## Claude models
 
 `utils/models.js` holds the newest model id per family; saved choices are matched by family and follow it. Current models think by default: read replies by block type (`textFromContent`), disable thinking on small Haiku calls, and check the migration guide before bumping ids. Never save a refused or truncated reply as memory (`isUsableSummary`).
@@ -399,7 +406,8 @@ The service worker uses a stamped cache name (`pump-YYYYMMDD-HHMMSS`, date **and
 - **Garmin** calories, deficit and training views; burned-vs-eaten on the Food tab.
 - **Workouts:** finishing ticks the schedule session from Home or Schedule; "Done, no review" option; Coach receives every completed set, not averages; Home starts the customised template.
 - **Latest Claude models** (Sonnet/Opus 5.6, Haiku 5.5, Fable 5.2).
-- **Not built yet:** goal check-in prompt, food-logging reminders.
+- **Goal check-in** every two weeks, with Apply / Not now on every suggested change.
+- **Not built yet:** food-logging reminders.
 
 ## Earlier state (2026-07-07)
 
