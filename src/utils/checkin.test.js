@@ -50,7 +50,8 @@ describe('holding changes for approval', () => {
     ], true);
     expect(out.run).toEqual([
       { type: 'LOG_WEIGHT', data: { weight: 90 } },
-      { type: 'UPDATE_PROFILE', data: { waistCircumference: 90 } },
+      // factsOnly: recording a fact must not also fill in a missing target.
+      { type: 'UPDATE_PROFILE', data: { waistCircumference: 90 }, factsOnly: true },
     ]);
     expect(out.held).toEqual([{ type: 'UPDATE_PROFILE', data: { calorieTarget: { min: 2400, max: 2600 } } }]);
     expect(out.dropped).toEqual(['goal (change it in Settings)']);
@@ -73,9 +74,10 @@ describe('holding changes for approval', () => {
     const out = splitCommands([
       { type: 'UPDATE_PROFILE', data: { calorieTarget: { min: 'lots' } } },
       { type: 'UPDATE_TEMPLATE', data: { template: 'push', action: 'explode' } },
+      { type: 'SET_TEMPLATE', data: { template: 'push', exercises: 'Bench Press' } },
     ], true);
     expect(out.held).toEqual([]);
-    expect(out.dropped).toHaveLength(2);
+    expect(out.dropped).toEqual(['profile: calorieTarget', 'a workout change that could not be read']);
   });
 });
 

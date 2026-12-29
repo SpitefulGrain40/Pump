@@ -320,7 +320,7 @@ export default function Coach() {
 
           // After profile update, calculate derived values (but respect user-provided values)
           const updatedProfile = { ...profile, ...updates };
-          const calculations = calculateDerivedValues(updatedProfile, cmd.data);
+          const calculations = cmd.factsOnly ? {} : calculateDerivedValues(updatedProfile, cmd.data);
 
           if (Object.keys(calculations).length > 0) {
             updateProfile(calculations);

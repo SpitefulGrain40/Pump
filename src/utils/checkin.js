@@ -77,7 +77,7 @@ export function splitCommands(commands, active) {
         else if (field === 'goal') dropped.add('goal (change it in Settings)');
         else dropped.add(`profile: ${field}`);
       }
-      if (Object.keys(facts).length > 0) run.push({ type, data: facts });
+      if (Object.keys(facts).length > 0) run.push({ type, data: facts, factsOnly: true });
       if (Object.keys(targets).length > 0) held.push({ type, data: targets });
     } else if (type === 'SET_SCHEDULE' || type === 'SET_CYCLE_TEMPLATE') {
       const figures = figuresOnly(data);
@@ -90,7 +90,7 @@ export function splitCommands(commands, active) {
       if (isTemplateChange(data ?? {})) held.push(command);
       else dropped.add('a workout change that could not be read');
     } else if (type === 'SET_TEMPLATE') {
-      if (data?.template && data.exercises?.length > 0) held.push(command);
+      if (data?.template && Array.isArray(data.exercises) && data.exercises.length > 0) held.push(command);
       else dropped.add('a workout change that could not be read');
     } else {
       run.push(command);
