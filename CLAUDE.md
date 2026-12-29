@@ -10,7 +10,7 @@ Pump is a personal, privacy-first PWA for holistic health tracking and AI coachi
 
 The philosophy is that mind and body health are equally important and need to be tracked together to get real results. The AI coach knows your full context — schedule, workouts, nutrition, weight trend, injuries — and gives joined-up advice rather than siloed responses.
 
-**This is a personal-use app**, not a SaaS product. All data lives in the user's own browser (localStorage). No accounts and no stored server-side data; the one server piece is a stateless relay for Garmin (below). Users bring their own Anthropic or OpenRouter API key, and optionally their own Garmin Personal API key.
+**This is a personal-use app**, not a SaaS product. All data lives in the user's own browser (localStorage). No accounts and no stored server-side data; the only server pieces are a stateless relay for Garmin and a small reminder server (below). Users bring their own Anthropic or OpenRouter API key, and optionally their own Garmin Personal API key.
 
 **Live app**: https://spitefulgrain40.github.io/Pump/
 
@@ -32,7 +32,7 @@ The philosophy is that mind and body health are equally important and need to be
 
 ### Key Architectural Decisions
 
-**Client-side first; one stateless relay.** Everything works client-side except Garmin, whose Personal API rejects browser calls (CORS preflight 403, tested 2026-12-29). `relay/` is a Cloudflare Worker (`pump-garmin-relay`) that takes the caller's own Garmin key, fetches 28 days of daily calories and activities, returns only the fields the app uses, and stores and logs nothing. CORS is limited to the live site and localhost. Do not add storage or logging to it. Deploy: `npx wrangler@latest deploy --config relay/wrangler.toml` (test and live app share this one relay, so change it compatibly). No accounts, no cross-device sync (backup/restore is manual).
+**Client-side first; two small Workers.** Everything works client-side except food reminders (see Food reminders) and Garmin, whose Personal API rejects browser calls (CORS preflight 403, tested 2026-12-29). `relay/` is a Cloudflare Worker (`pump-garmin-relay`) that takes the caller's own Garmin key, fetches 28 days of daily calories and activities, returns only the fields the app uses, and stores and logs nothing. CORS is limited to the live site and localhost. Do not add storage or logging to it. Deploy: `npx wrangler@latest deploy --config relay/wrangler.toml` (test and live app share this one relay, so change it compatibly). No accounts, no cross-device sync (backup/restore is manual).
 
 **localStorage as the database.** All data is persisted via a custom `useLocalStorage` hook that emits custom events on writes, enabling cross-component sync without a state management library like Redux. **Pitfall (fixed 2026-07-10, see Known Quirks):** `useLocalStorage`'s plain state setter only persists via a `useEffect`, which requires the component to re-render before it fires — a setter call immediately followed by that same component unmounting (e.g. a modal calling `onClose()` right after updating state) can be silently lost, because the unmount happens in the same React batch and the effect never runs. Any setter that a self-closing component calls (like `useUserProfile`'s `updateProfile`) should write to localStorage synchronously first — the same pattern `useLocalStorageArray.add()` already uses — not rely on the effect alone.
 
@@ -231,6 +231,16 @@ public/
 - `SET_CYCLE_TEMPLATE` and `SET_SCHEDULE` replace whole days, so never apply a partial day from them without merging (`mergeDayFigures`).
 - Design: `specs/2026-12-29-goal-checkin-design.md`.
 
+## Food reminders
+
+- Server: `reminders/` (Cloudflare Worker `pump-reminders`, one SQLite Durable Object per device with an alarm). Stores only the push address, times, time zone and last-logged time; deleted on turn-off, dead subscription or 60 days unused. Keep it separate from the Garmin relay, which must stay stateless. Deploy: `npx wrangler@latest deploy --config reminders/wrangler.toml`.
+- Signing: public key in `reminders/wrangler.toml` and `src/services/reminders.js` (must match); private key is the Worker secret `VAPID_PRIVATE_KEY`. Changing keys re-subscribes each device on next open.
+- Pushes carry no content; `public/sw.js` writes the message and opens the meal logger (`?log=meal`).
+- Keys: `pump-reminder-times` (backed up), `pump-reminders` (device id and on/off; not backed up).
+- iPhone delivery is **unverified** (needs iOS 16.4+ and Add to Home Screen). If Apple rejects empty pushes, encrypt a payload (RFC 8291).
+- No per-IP rate limit on the public endpoints yet; abuse would use the free daily allowance shared with the relay.
+- Design: `specs/2026-12-29-food-reminders-design.md`.
+
 ## Claude models
 
 `utils/models.js` holds the newest model id per family; saved choices are matched by family and follow it. Current models think by default: read replies by block type (`textFromContent`), disable thinking on small Haiku calls, and check the migration guide before bumping ids. Never save a refused or truncated reply as memory (`isUsableSummary`).
@@ -407,7 +417,7 @@ The service worker uses a stamped cache name (`pump-YYYYMMDD-HHMMSS`, date **and
 - **Workouts:** finishing ticks the schedule session from Home or Schedule; "Done, no review" option; Coach receives every completed set, not averages; Home starts the customised template.
 - **Latest Claude models** (Sonnet/Opus 5.6, Haiku 5.5, Fable 5.2).
 - **Goal check-in** every two weeks, with Apply / Not now on every suggested change.
-- **Not built yet:** food-logging reminders.
+- **Food-logging reminders** (push notifications, skipped if already logged).
 
 ## Earlier state (2026-07-07)
 
