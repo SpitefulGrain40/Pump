@@ -3,6 +3,7 @@ import { getActivity, readDay } from '../../utils/activities';
 import Badge from '../ui/Badge';
 import Button from '../ui/Button';
 import Card from '../ui/Card';
+import { usePop } from '../ui/usePop';
 
 const REST_TEXT = { family: 'Family time — enjoy your day off.', rest: 'Recovery day — stretch and rest.' };
 const SHOWN = 3;
@@ -24,6 +25,7 @@ function Exercises({ template }) {
 }
 
 export default function TrainingToday({ day, getTemplate, done, onStart, onOpenSchedule }) {
+  const pop = usePop(done);
   const { lunch, evening } = readDay(day);
   const { type, notes } = lunch ?? evening ?? {};
   const template = type ? getTemplate(type) : null;
@@ -38,7 +40,7 @@ export default function TrainingToday({ day, getTemplate, done, onStart, onOpenS
           <div className="satis-eyebrow">Today's training</div>
           <h2 className="text-lg leading-snug">{label}</h2>
         </div>
-        {done ? <Badge tone="success">Done</Badge> : hasExercises && template.duration && <Badge>~{template.duration} min</Badge>}
+        {done ? <Badge tone="success" className={pop ? 'satis-complete' : ''}>Done</Badge> : hasExercises && template.duration && <Badge>~{template.duration} min</Badge>}
       </div>
 
       {hasExercises ? (

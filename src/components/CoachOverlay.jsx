@@ -1,5 +1,6 @@
 import { CaretDownIcon, ChatCircleIcon } from '@phosphor-icons/react';
 import Coach from './Coach';
+import { useCoversPage } from './ui/usePop';
 
 export function CoachButton({ onClick, className }) {
   return (
@@ -16,6 +17,7 @@ export function CoachButton({ onClick, className }) {
 
 // Coach sliding up over whatever is on screen.
 export default function CoachOverlay({ onClose, className }) {
+  useCoversPage();
   return (
     <div className={`fixed inset-0 flex flex-col bg-bg animate-slide-up ${className}`}>
       <button type="button" onClick={onClose} aria-label="Close Coach" className="w-full h-11 shrink-0 flex items-center justify-center text-text-muted">

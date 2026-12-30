@@ -5,6 +5,7 @@ import { useLocalStorage } from '../hooks/useLocalStorage';
 import { formatWorkoutPrompt, markSessionComplete, findReplaceableLog, applyPendingInputs } from '../utils/workoutSession';
 import CoachOverlay, { CoachButton } from './CoachOverlay';
 import Button from './ui/Button';
+import { useCoversPage } from './ui/usePop';
 import { format } from 'date-fns';
 
 // Set number, last time, reps, weight, tick
@@ -190,6 +191,8 @@ export default function WorkoutLogger({ workout, onClose, onOpenCoach }) {
     holdRaf.current = requestAnimationFrame(tick);
   };
 
+  useCoversPage();
+
   // Cancel any in-flight hold animation if the logger unmounts mid-press.
   useEffect(() => () => { if (holdRaf.current) cancelAnimationFrame(holdRaf.current); }, []);
 
@@ -223,8 +226,8 @@ export default function WorkoutLogger({ workout, onClose, onOpenCoach }) {
   if (isComplete) {
     return (
       <div className="fixed inset-0 z-[70] bg-bg overflow-y-auto">
-        <div className="min-h-full max-w-md mx-auto px-6 py-8 flex flex-col items-center justify-center text-center">
-          <div className="w-20 h-20 mb-5 rounded-full bg-success/15 border-2 border-success text-success flex items-center justify-center">
+        <div className="satis-enter min-h-full max-w-md mx-auto px-6 py-8 flex flex-col items-center justify-center text-center">
+          <div className="satis-complete w-20 h-20 mb-5 rounded-full bg-success/15 border-2 border-success text-success flex items-center justify-center">
             <CheckIcon size={36} />
           </div>
           <h2 className="text-[26px] text-success">Workout complete!</h2>

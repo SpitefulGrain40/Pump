@@ -33,14 +33,15 @@ function ArrowButton({ icon: Icon, label, onClick }) {
 
 function ViewSwitch({ view, onChange }) {
   return (
-    <div className="flex gap-1 p-1 bg-surface border border-border rounded-xl" role="group" aria-label="View">
+    <div className="shrink-0 flex p-0.5 bg-surface border border-border rounded-full" role="group" aria-label="View">
       {[['fortnight', 'Fortnight'], ['day', 'Day']].map(([id, label]) => (
         <button
           key={id}
           type="button"
           onClick={() => onChange(id)}
           aria-pressed={view === id}
-          className={`flex-1 min-h-10 rounded-[9px] text-[12.5px] font-semibold ${view === id ? 'bg-accent-dim text-text-strong' : 'text-text-muted'}`}
+          // The invisible edge above and below keeps a 44px tap area
+          className={`relative h-8 px-3 rounded-full text-xs font-semibold transition-colors before:absolute before:-inset-y-1.5 before:inset-x-0 ${view === id ? 'bg-accent-dim text-text-strong' : 'text-text-muted'}`}
         >
           {label}
         </button>
@@ -64,7 +65,7 @@ export default function Schedule({ onNavigate, onOpenCoach }) {
   const { profile, getWeekTypeForDate } = useUserProfile();
   const [completedDays, setCompletedDays] = useLocalStorage('pump-completed-workouts', {});
 
-  const [view, setView] = useState('fortnight');
+  const [view, setView] = useLocalStorage('pump-schedule-view', 'fortnight');
   const [startDate, setStartDate] = useState(() => startOfWeek(new Date(), MONDAY));
   const [selected, setSelected] = useState(() => toDateStr(new Date()));
   const [sheet, setSheet] = useState(null); // { dateStr, editing }
@@ -147,6 +148,7 @@ export default function Schedule({ onNavigate, onOpenCoach }) {
 
   const details = (dateStr) => (
     <DayDetails
+      key={dateStr}
       day={dayFor(dateStr)}
       completed={completedDays[dateStr]}
       getTemplate={getTemplate}
@@ -182,7 +184,7 @@ export default function Schedule({ onNavigate, onOpenCoach }) {
 
   return (
     <div className="px-5 pt-4 pb-20 space-y-4">
-      <ScreenHeader title="Schedule" subtitle={[`${owner} plan`, pattern?.description].filter(Boolean).join(' · ')} />
+      <ScreenHeader title="Schedule" subtitle={[`${owner} plan`, pattern?.description].filter(Boolean).join(' · ')} action={<ViewSwitch view={view} onChange={setView} />} />
 
       <PlanningBanner
         profile={profile}
@@ -190,8 +192,6 @@ export default function Schedule({ onNavigate, onOpenCoach }) {
         getWeekType={getWeekTypeForDate}
         onAskCoach={() => (onOpenCoach ? onOpenCoach() : onNavigate('coach'))}
       />
-
-      <ViewSwitch view={view} onChange={setView} />
 
       {view === 'fortnight' ? (
         <>

@@ -70,11 +70,9 @@ export default function Nutrition() {
 
       {/* Keyed by day, so a goal reached on another day doesn't look newly reached */}
       <Card key={date.toDateString()} className="space-y-4">
-        <div>
-          <Total label="Calories" color="honey" metric="ceiling" value={totals.calories} target={calorieTarget} left="left" />
-          <CalorieBalance date={date} eaten={totals.calories} />
-        </div>
+        <Total label="Calories" color="honey" metric="ceiling" value={totals.calories} target={calorieTarget} left="left" />
         <Total label="Protein" color="clay" metric="floor" unit="g" value={totals.protein} target={proteinTarget} left="to go" />
+        <CalorieBalance date={date} eaten={totals.calories} />
         {average.daysTracked > 0 && (
           <div className="pt-3 border-t border-border flex justify-between gap-3 text-[11.5px] text-text-muted">
             <span>7-day avg · <span className="text-text">{number(average.calories)}</span> kcal · <span className="text-text">{average.protein}</span>g protein</span>

@@ -1,6 +1,21 @@
 import { useEffect, useRef } from 'react';
 import { CheckIcon } from '@phosphor-icons/react';
 import DayTile from '../ui/DayTile';
+import { usePop } from '../ui/usePop';
+
+function StripDay({ tile, chosen, onClick }) {
+  const pop = usePop(tile.done);
+  return (
+    <div data-selected={chosen || undefined} className={`relative shrink-0 transition-[width] ${chosen ? 'w-15' : 'w-12'}`}>
+      <DayTile {...tile} aria-pressed={chosen} onClick={onClick} className={`h-[74px] ${chosen ? 'ring-2 ring-accent' : ''}`} />
+      {tile.done && (
+        <span className={`absolute inset-x-0 bottom-1.5 mx-auto w-[24px] h-[24px] rounded-full bg-scrim border border-success text-success flex items-center justify-center pointer-events-none ${pop ? 'satis-popcheck' : ''}`}>
+          <CheckIcon size={13} weight="bold" />
+        </span>
+      )}
+    </div>
+  );
+}
 
 // Sideways-scrolling row of days that keeps the chosen one in the middle.
 export default function DayStrip({ days, selected, onSelect }) {
@@ -17,19 +32,9 @@ export default function DayStrip({ days, selected, onSelect }) {
 
   return (
     <div ref={strip} className="relative -mx-5 px-5 py-2 flex gap-2 overflow-x-auto" style={{ scrollbarWidth: 'none' }}>
-      {days.map(({ dateStr, tile }) => {
-        const chosen = dateStr === selected;
-        return (
-          <div key={dateStr} data-selected={chosen || undefined} className={`relative shrink-0 transition-[width] ${chosen ? 'w-15' : 'w-12'}`}>
-            <DayTile {...tile} aria-pressed={chosen} onClick={() => onSelect(dateStr)} className={`h-[74px] ${chosen ? 'ring-2 ring-accent' : ''}`} />
-            {tile.done && (
-              <span className="absolute inset-x-0 bottom-1.5 mx-auto w-[24px] h-[24px] rounded-full bg-scrim border border-success text-success flex items-center justify-center pointer-events-none">
-                <CheckIcon size={13} weight="bold" />
-              </span>
-            )}
-          </div>
-        );
-      })}
+      {days.map(({ dateStr, tile }) => (
+        <StripDay key={dateStr} tile={tile} chosen={dateStr === selected} onClick={() => onSelect(dateStr)} />
+      ))}
     </div>
   );
 }

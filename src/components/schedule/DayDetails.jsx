@@ -65,7 +65,7 @@ function Session({ title, session, template, done, onToggle, onStart }) {
           aria-label={done ? `${title} done` : undefined}
           className={`shrink-0 min-h-11 flex items-center justify-center gap-1.5 rounded-full text-xs font-bold ${
             done ? 'w-11 bg-success/15 border-2 border-success/50 text-success' : 'px-3.5 bg-forest'
-          } ${pop ? 'motion-safe:animate-[satis-ringpop_.55s_ease-out]' : ''}`}
+          } ${pop ? 'satis-complete' : ''}`}
         >
           <CheckIcon size={done ? 18 : 14} weight={done ? 'bold' : 'regular'} />{!done && 'Mark done'}
         </button>

@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { BottomSheet, CountUp, IntakeRing, ProgressBar } from './index';
+import { useCoversPage } from './usePop';
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -42,6 +43,19 @@ describe('progress components', () => {
     expect(popped()).toBe(true);
     render(<ProgressBar value={50} target={100} />);
     expect(popped()).toBe(false);
+  });
+
+  it('waits until a full-screen layer closes, then pops once', () => {
+    const Layer = () => useCoversPage();
+    const popped = () => host.querySelector('.satis-progress--pop') !== null;
+    const page = (value, covered) => render(<><ProgressBar value={value} target={100} />{covered && <Layer />}</>);
+    page(50, true);
+    page(100, true);
+    expect(popped()).toBe(false);
+    page(100, false);
+    expect(popped()).toBe(true);
+    page(100, true);
+    expect(popped()).toBe(true);
   });
 
   it('never pops a ceiling', () => {

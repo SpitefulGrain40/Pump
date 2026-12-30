@@ -125,6 +125,56 @@ input[type="number"] {
   to { transform: translateY(0); }
 }
 
+/* Completion ticks and screen entrance, from the Satis design. These fill backwards
+   only: a transform left behind would trap the fixed sheets inside their screen. */
+@keyframes satis-complete {
+  0% { transform: scaleX(2.4) scaleY(.45); opacity: 0; }
+  28% { opacity: 1; }
+  55% { transform: scale(1.16); box-shadow: 0 0 0 6px rgba(47,206,133,.18), 0 0 18px rgba(47,206,133,.3); }
+  76% { transform: scale(.92); }
+  100% { transform: none; box-shadow: none; }
+}
+
+@keyframes satis-popcheck {
+  0% { transform: scale(0); opacity: 0; }
+  50% { transform: scale(1.3); }
+  75% { transform: scale(.88); }
+  100% { transform: none; opacity: 1; }
+}
+
+@keyframes satis-enter {
+  from { transform: translateY(10px); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+
+.satis-complete {
+  animation: satis-complete .5s cubic-bezier(.34,1.56,.64,1) .15s backwards;
+}
+
+.satis-popcheck {
+  animation: satis-popcheck .45s cubic-bezier(.34,1.56,.64,1) .15s backwards;
+}
+
+.satis-enter,
+.satis-screen > :not(.h-full) > :not(.satis-sheet, .fixed) {
+  animation: satis-enter .35s ease backwards;
+}
+
+/* Coach and Doc fill the screen, so they fade in */
+.satis-screen > .h-full {
+  animation: satis-fade .25s ease backwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .satis-complete,
+  .satis-popcheck,
+  .satis-enter,
+  .satis-screen > *,
+  .satis-screen > * > :not(.satis-sheet, .fixed) {
+    animation: none !important;
+  }
+}
+
 .animate-slide-up {
   animation: slide-up 0.25s ease-out forwards;
 }
