@@ -209,7 +209,7 @@ export const WORKOUT_TEMPLATES = {
     cooldown: ['Band pull-aparts', 'Chest stretch'],
   },
   pull: {
-    name: 'Pull + Neck Mobility',
+    name: 'Pull',
     focus: 'Back, Biceps',
     duration: 60,
     warmup: ['Band pull-aparts 2x15', 'Scapular retractions', 'Arm circles'],
@@ -221,11 +221,6 @@ export const WORKOUT_TEMPLATES = {
       { name: 'Band Face Pulls', sets: 3, reps: 15, weight: 0, notes: 'Medium band, pull to nose' },
     ],
     cooldown: [],
-    evening: {
-      name: 'Neck mobility + yoga',
-      duration: 20,
-      exercises: ['Chin tucks 3x10', 'Cervical side stretch holds', 'Upper trap release', 'Cat/cow flow'],
-    },
   },
   bike: {
     name: 'Bike HIIT',
@@ -238,23 +233,13 @@ export const WORKOUT_TEMPLATES = {
     cooldown: [],
   },
   bikesprints: {
-    name: 'Bike Sprints + Core',
-    focus: 'Power, Core',
+    name: 'Bike Sprints',
+    focus: 'Power',
     duration: 25,
     warmup: ['5 min easy ride'],
     intervals: { work: 'Hill sprint max effort', rest: '2 min recovery', rounds: 4 },
     exercises: [],
     cooldown: ['5 min easy ride'],
-    evening: {
-      name: 'Core Circuit',
-      duration: 15,
-      exercises: [
-        { name: 'Dead Bug', sets: 3, reps: '10 each', notes: 'Slow, controlled breathing' },
-        { name: 'KB Swing', sets: 3, reps: 15, weight: '18kg', notes: 'Hinge not squat' },
-        { name: 'Hollow Hold', sets: 3, reps: '30 sec', notes: 'Lower back pressed down' },
-        { name: 'Plank', sets: 3, reps: '40 sec', notes: 'No neck strain, eyes down' },
-      ],
-    },
   },
   skate: {
     name: 'Skate Session',
@@ -290,14 +275,20 @@ export const WORKOUT_TEMPLATES = {
   },
 };
 
-// The built-in Push and Pull workouts used to end with a strength app, and that
-// line was saved with everyone's workouts. Takes it out and changes nothing else.
-export function withoutStrengthApp(templates) {
+// Extras that used to be built into some workouts and were saved with everyone's
+// copy: a strength app line, and evening blocks that repeated the evening session
+// chosen in the schedule. Takes them out and changes nothing else.
+const OLD_NAMES = { 'Push + SB Strength': 'Push', 'Pull + Neck Mobility': 'Pull', 'Bike Sprints + Core': 'Bike Sprints' };
+const OLD_EVENINGS = ['Neck mobility + yoga', 'Core Circuit'];
+
+export function withoutOldExtras(templates) {
   return Object.fromEntries(Object.entries(templates).map(([type, template]) => {
     if (!template) return [type, template];
-    const { finisher, ...rest } = template;
+    const { finisher, evening, ...rest } = template;
     if (finisher && !finisher.startsWith('SB Strength App')) rest.finisher = finisher;
-    if (rest.name === 'Push + SB Strength') rest.name = 'Push';
+    if (evening && !OLD_EVENINGS.includes(evening.name)) rest.evening = evening;
+    if (OLD_NAMES[rest.name]) rest.name = OLD_NAMES[rest.name];
+    if (type === 'bikesprints' && rest.focus === 'Power, Core') rest.focus = 'Power';
     return [type, rest];
   }));
 }

@@ -8,18 +8,6 @@ import { usePop } from '../ui/usePop';
 
 const amount = (ex) => [`${ex.sets} × ${ex.reps}`, ex.weight > 0 && `${ex.weight} kg`].filter(Boolean).join(' · ');
 
-function EveningExtra({ evening }) {
-  const list = evening.exercises ?? [];
-  return (
-    <div className="pt-3 border-t border-border">
-      <div className="satis-eyebrow mb-1.5">Evening: {evening.name} ({evening.duration} min)</div>
-      {list[0]?.name
-        ? list.map((ex) => <p key={ex.name}>{ex.name} {ex.sets} × {ex.reps}{ex.notes && ` · ${ex.notes}`}</p>)
-        : <p>{list.join(', ')}</p>}
-    </div>
-  );
-}
-
 // Days off have no exercises to change
 const OFF = ['rest', 'family'];
 
@@ -54,7 +42,6 @@ function Plan({ template, done, onEdit }) {
           {template.burnTarget && <p className="text-warning">Target: {template.burnTarget}</p>}
         </div>
       )}
-      {template.evening && <EveningExtra evening={template.evening} />}
     </div>
   );
 }

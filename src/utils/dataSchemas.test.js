@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { createLibraryFood, createSavedMeal, WORKOUT_TEMPLATES, withoutStrengthApp } from './dataSchemas';
+import { createLibraryFood, createSavedMeal, WORKOUT_TEMPLATES, withoutOldExtras } from './dataSchemas';
 
 describe('createLibraryFood', () => {
   it('builds a food with four macros, defaults, and generated id', () => {
@@ -36,19 +36,23 @@ describe('createSavedMeal', () => {
   });
 });
 
-describe('withoutStrengthApp', () => {
-  it('takes the old line out of saved workouts and leaves the rest alone', () => {
+describe('withoutOldExtras', () => {
+  it('takes the old extras out of saved workouts and leaves the rest alone', () => {
     const exercises = [{ name: 'My press', sets: 4, reps: 6, weight: 50 }];
     const saved = {
       push: { name: 'Push + SB Strength', finisher: 'SB Strength App — 15-20 min', exercises },
+      pull: { name: 'Pull + Neck Mobility', duration: 60, exercises, evening: { name: 'Neck mobility + yoga', duration: 20, exercises: ['Chin tucks 3x10'] } },
+      bikesprints: { name: 'Bike Sprints + Core', focus: 'Power, Core', exercises: [], evening: { name: 'Core Circuit', exercises: [] } },
       push_b: { exercises },
       legs: { name: 'Leg Day', finisher: 'Sled push', exercises },
     };
-    expect(withoutStrengthApp(saved)).toEqual({
+    expect(withoutOldExtras(saved)).toEqual({
       push: { name: 'Push', exercises },
+      pull: { name: 'Pull', duration: 60, exercises },
+      bikesprints: { name: 'Bike Sprints', focus: 'Power', exercises: [] },
       push_b: { exercises },
       legs: { name: 'Leg Day', finisher: 'Sled push', exercises },
     });
-    expect(JSON.stringify(WORKOUT_TEMPLATES)).not.toContain('SB Strength');
+    expect(withoutOldExtras(WORKOUT_TEMPLATES)).toEqual(WORKOUT_TEMPLATES);
   });
 });
