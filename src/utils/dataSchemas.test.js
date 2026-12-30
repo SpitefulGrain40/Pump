@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { createLibraryFood, createSavedMeal } from './dataSchemas';
+import { createLibraryFood, createSavedMeal, WORKOUT_TEMPLATES, withoutStrengthApp } from './dataSchemas';
 
 describe('createLibraryFood', () => {
   it('builds a food with four macros, defaults, and generated id', () => {
@@ -33,5 +33,22 @@ describe('createSavedMeal', () => {
     expect(m.id).toMatch(/^savedmeal-/);
     expect(m.components).toHaveLength(1);
     expect(m.useCount).toBe(0);
+  });
+});
+
+describe('withoutStrengthApp', () => {
+  it('takes the old line out of saved workouts and leaves the rest alone', () => {
+    const exercises = [{ name: 'My press', sets: 4, reps: 6, weight: 50 }];
+    const saved = {
+      push: { name: 'Push + SB Strength', finisher: 'SB Strength App — 15-20 min', exercises },
+      push_b: { exercises },
+      legs: { name: 'Leg Day', finisher: 'Sled push', exercises },
+    };
+    expect(withoutStrengthApp(saved)).toEqual({
+      push: { name: 'Push', exercises },
+      push_b: { exercises },
+      legs: { name: 'Leg Day', finisher: 'Sled push', exercises },
+    });
+    expect(JSON.stringify(WORKOUT_TEMPLATES)).not.toContain('SB Strength');
   });
 });

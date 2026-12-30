@@ -195,7 +195,7 @@ export const EXERCISE_LIBRARY = [
 
 export const WORKOUT_TEMPLATES = {
   push: {
-    name: 'Push + SB Strength',
+    name: 'Push',
     focus: 'Chest, Shoulders, Triceps',
     duration: 60,
     warmup: ['Band pull-aparts 2x15', 'Chest opener stretch', 'Gentle neck rolls'],
@@ -206,7 +206,6 @@ export const WORKOUT_TEMPLATES = {
       { name: 'DB Chest Flyes', sets: 3, reps: 12, weight: 16, notes: 'Flat or incline (16-18kg)' },
       { name: 'Tricep Pushdowns', sets: 3, reps: 12, weight: 0, notes: 'Band/heavy, elbows tucked' },
     ],
-    finisher: 'SB Strength App — 15-20 min',
     cooldown: ['Band pull-aparts', 'Chest stretch'],
   },
   pull: {
@@ -221,7 +220,6 @@ export const WORKOUT_TEMPLATES = {
       { name: 'Hammer Curl', sets: 3, reps: 8, weight: 20, notes: 'Each hand, elbow care' },
       { name: 'Band Face Pulls', sets: 3, reps: 15, weight: 0, notes: 'Medium band, pull to nose' },
     ],
-    finisher: 'SB Strength App — 15-20 min',
     cooldown: [],
     evening: {
       name: 'Neck mobility + yoga',
@@ -291,3 +289,15 @@ export const WORKOUT_TEMPLATES = {
     ],
   },
 };
+
+// The built-in Push and Pull workouts used to end with a strength app, and that
+// line was saved with everyone's workouts. Takes it out and changes nothing else.
+export function withoutStrengthApp(templates) {
+  return Object.fromEntries(Object.entries(templates).map(([type, template]) => {
+    if (!template) return [type, template];
+    const { finisher, ...rest } = template;
+    if (finisher && !finisher.startsWith('SB Strength App')) rest.finisher = finisher;
+    if (rest.name === 'Push + SB Strength') rest.name = 'Push';
+    return [type, rest];
+  }));
+}

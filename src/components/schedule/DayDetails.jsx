@@ -41,7 +41,6 @@ function Plan({ template, done }) {
           {template.burnTarget && <p className="text-warning">Target: {template.burnTarget}</p>}
         </div>
       )}
-      {template.finisher && <p className="text-text">+ {template.finisher}</p>}
       {template.evening && <EveningExtra evening={template.evening} />}
     </div>
   );

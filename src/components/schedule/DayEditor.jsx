@@ -3,7 +3,7 @@ import { getActivity } from '../../utils/activities';
 import Button from '../ui/Button';
 
 const LUNCH = [
-  ['Gym', [['push', 'Push + Strength'], ['pull', 'Pull + Strength'], ['legs']]],
+  ['Gym', [['push'], ['pull'], ['legs']]],
   ['Cardio', [['bike', 'Bike HIIT'], ['bikesprints'], ['ride', 'Big ride (3-4 hrs)'], ['skate']]],
   ['Other', [['rest'], ['family']]],
 ];
