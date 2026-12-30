@@ -260,7 +260,7 @@ export default function Schedule({ onNavigate, onOpenCoach }) {
       <button
         key={day.date}
         onClick={() => handleDayClick(day)}
-        className={`p-2 rounded-lg text-center transition-all relative ${tileBase} ${todayRing} ${allDone ? 'opacity-60' : ''}`}
+        className={`p-2 rounded-lg text-center transition-all relative ${tileBase} ${todayRing}`}
       >
         {allDone && (
           <div className="absolute top-1 right-1">
@@ -275,7 +275,7 @@ export default function Schedule({ onNavigate, onOpenCoach }) {
           {format(parseISO(day.date), 'd')}
         </div>
         {display.emoji && (
-          <div className={`text-sm mt-1 ${allDone ? 'line-through' : ''}`}>{display.emoji}</div>
+          <div className={`text-sm mt-1 ${allDone ? 'line-through opacity-60' : ''}`}>{display.emoji}</div>
         )}
         {hasEvening && (
           <div className="flex justify-center mt-0.5">
