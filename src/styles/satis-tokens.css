@@ -84,7 +84,7 @@
   --text-satis-btn--md: 600 14px/1.5 var(--font-sys); /* Button label, default size. */
   --text-satis-btn--sm: 600 13px/1.5 var(--font-sys); /* Button label, small size. */
   --text-satis-field__error: 400 13px/1.5 var(--font-sys); /* Input error message, in clay-deep. */
-  --text-satis-field__label: 400 11px/1.5 var(--font-sys); /* Input label, set in capitals. */
+  --text-satis-field__label: 400 13px/1.5 var(--font-sys); /* Input label, in sentence case. */
   --text-satis-eyebrow: 700 10px/1.5 var(--font-sys); /* All-caps label, in text-secondary. */
   --text-satis-badge: 700 10.5px/1.5 var(--font-sys); /* Badge label. */
 }
@@ -146,10 +146,10 @@
 }
 .satis-field__label {
   font-family: var(--font-sys);
-  font-size: 11px;
+  font-size: 13px;
   line-height: 1.5;
   font-weight: 400;
-  letter-spacing: 1.5px;
+  letter-spacing: 0;
 }
 .satis-eyebrow {
   font-family: var(--font-sys);

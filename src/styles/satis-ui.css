@@ -335,7 +335,6 @@
 
 .satis-field__label {
   display: block;
-  text-transform: uppercase;
   color: var(--satis-text-secondary);
   margin-bottom: 6px;
 }
