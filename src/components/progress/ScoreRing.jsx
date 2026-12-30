@@ -1,40 +1,32 @@
-import { PALETTE } from '../../utils/palette';
-// Single SVG score ring — value/max arc, centre display, label below.
-// value: 0-max. max is the denominator (100 for a percent score).
-// displayValue: string shown in centre, e.g. "62%".
-// sub: optional small line under the label, e.g. a "▲ 8%" trend delta.
-export default function ScoreRing({ value, max = 100, displayValue, label, color, sub, subColor = PALETTE.textDim, size = 64 }) {
-  const r = (size / 2) - 6;
-  const cx = size / 2;
-  const cy = size / 2;
-  const circumference = 2 * Math.PI * r;
-  const pct = Math.min(Math.max(value / max, 0), 1);
-  const arcLen = pct * circumference;
-  const offset = circumference * 0.25;  // start at top
+import Tick from '../ui/Tick';
+import { feedback } from '../ui/progressFeedback';
+import { usePop } from '../ui/usePop';
+
+const RADIUS = 25;
+const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
+const circle = { cx: 30, cy: 30, r: RADIUS, fill: 'none', strokeWidth: 6 };
+
+// Small score out of 100. Without a percent there is no arc: the figure is a
+// change (Volume), not a share of anything.
+export default function ScoreRing({ percent, text, color }) {
+  const { state, paint, glow } = feedback(percent ?? 0, 100, 'floor', color);
+  const pop = usePop(state === 'hit', 'floor');
 
   return (
-    <div className="flex flex-col items-center gap-1">
-      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
-        <circle cx={cx} cy={cy} r={r} fill="none" stroke={PALETTE.border} strokeWidth="6" />
-        <circle
-          cx={cx} cy={cy} r={r}
-          fill="none"
-          stroke={color}
-          strokeWidth="6"
-          strokeDasharray={`${arcLen} ${circumference - arcLen}`}
-          strokeDashoffset={offset}
-          strokeLinecap="round"
-        />
-        <text x={cx} y={cy + 4} textAnchor="middle" fill={PALETTE.textStrong} fontSize={size < 56 ? 9 : 11} fontWeight="600">
-          {displayValue}
-        </text>
+    <span className={`relative block w-[60px] h-[60px] ${pop ? 'satis-ring--pop' : ''}`}>
+      <svg width="60" height="60" viewBox="0 0 60 60" aria-hidden className="satis-ring__dial block -rotate-90">
+        <circle {...circle} stroke="var(--satis-border)" />
+        {percent > 0 && (
+          <circle
+            {...circle}
+            strokeLinecap="round"
+            strokeDasharray={`${((Math.min(100, percent) / 100) * CIRCUMFERENCE).toFixed(1)} ${CIRCUMFERENCE.toFixed(1)}`}
+            style={{ stroke: paint, filter: glow ? `drop-shadow(0 0 4px ${glow})` : undefined }}
+          />
+        )}
       </svg>
-      <span className="text-xs text-text-muted text-center leading-tight max-w-[64px]">{label}</span>
-      {sub && (
-        <span className="text-[10px] font-medium leading-none" style={{ color: subColor }}>
-          {sub}
-        </span>
-      )}
-    </div>
+      <span className="absolute inset-0 flex items-center justify-center font-serif text-sm text-text-strong">{text}</span>
+      {state === 'hit' && <Tick className="satis-ring__tick" style={{ width: 16, height: 16, right: 0, bottom: 0, fontSize: 10 }} />}
+    </span>
   );
 }

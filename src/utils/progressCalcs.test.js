@@ -9,6 +9,7 @@ import {
   buildWaistSeries,
   rollingConsistency,
   monthlyConsistencyChange,
+  recentChange, buildFatMassSeries, bodyFatProgress, workoutGrid, workoutScheduleConsistency,
 } from './progressCalcs';
 
 describe('rollingConsistency', () => {
@@ -236,5 +237,71 @@ describe('buildWaistSeries', () => {
     const result = buildWaistSeries(entries);
     expect(result).toHaveLength(1);
     expect(result[0].value).toBe(92);
+  });
+});
+
+describe('recentChange', () => {
+  const at = (date, value) => ({ date, value });
+  it('compares with the latest reading at least two weeks older', () => {
+    expect(recentChange([at('2026-11-01', 95), at('2026-12-01', 92), at('2026-12-10', 91), at('2026-12-16', 90)]))
+      .toEqual({ delta: -2, days: 15 });
+  });
+  it('falls back to the first reading and reports the real gap', () => {
+    expect(recentChange([at('2026-12-10', 91), at('2026-12-16', 90)])).toEqual({ delta: -1, days: 6 });
+  });
+  it('needs two readings on different days', () => {
+    expect(recentChange([at('2026-12-16', 90)])).toBeNull();
+    expect(recentChange([at('2026-12-16', 91), at('2026-12-16', 90)])).toBeNull();
+  });
+});
+
+describe('buildFatMassSeries', () => {
+  it('takes lean mass from weight on the same day', () => {
+    const weight = [{ date: '2026-12-01', value: 90 }, { date: '2026-12-02', value: 89 }];
+    expect(buildFatMassSeries(weight, [{ date: '2026-12-02', value: 70 }])).toEqual([{ date: '2026-12-02', value: 19 }]);
+  });
+});
+
+describe('bodyFatProgress', () => {
+  it('runs from the first reading to the goal', () => {
+    expect(bodyFatProgress(22, 18.5, 15)).toBe(50);
+    expect(bodyFatProgress(22, 14, 15)).toBe(100);
+    expect(bodyFatProgress(20, 21, 15)).toBe(0);
+  });
+});
+
+describe('workoutGrid', () => {
+  const day = (n, over) => ({ date: `2026-12-0${n}`, counts: true, hit: false, done: false, ...over });
+  const done = { hit: true, done: true };
+  const rest = { counts: false };
+  it('keeps the run going over rest days and a session still to do today', () => {
+    const g = workoutGrid([day(1), day(2, done), day(3, rest), day(4, done), day(5)], '2026-12-05');
+    expect(g.days.map((d) => d.state)).toEqual(['missed', 'done', 'rest', 'done', 'pending']);
+    expect(g).toMatchObject({ streak: 2, planned: 3, done: 2 });
+  });
+  it('shows a workout on a rest day without counting it as planned', () => {
+    const g = workoutGrid([day(1, done), day(2, { ...rest, done: true })], '2026-12-02');
+    expect(g.days[1].state).toBe('done');
+    expect(g).toMatchObject({ streak: 1, planned: 1, done: 1 });
+  });
+  it('counts a run longer than the grid', () => {
+    expect(workoutGrid([1, 2, 3].map((n) => day(n, done)), '2026-12-03', 2)).toMatchObject({ streak: 3, planned: 2 });
+  });
+});
+
+describe('workoutScheduleConsistency', () => {
+  it('marks a workout done on an unplanned day without scoring it', () => {
+    const today = new Date().toISOString().split('T')[0];
+    const [d] = workoutScheduleConsistency([{ date: today, completedAt: 'x' }], {}, {}, { [today]: 'rest' }, 1);
+    expect(d).toEqual({ date: today, counts: false, hit: false, done: true });
+  });
+});
+
+describe('monthlyConsistencyChange with rest days', () => {
+  it('scores planned days only', () => {
+    const m = monthlyConsistencyChange([
+      { date: '2026-11-30', hit: false }, { date: '2026-12-01', hit: true }, { date: '2026-12-02', hit: false, counts: false },
+    ]);
+    expect(m.currentPct).toBe(100);
   });
 });

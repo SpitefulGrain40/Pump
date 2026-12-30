@@ -47,6 +47,10 @@
     font-family: var(--font-serif);
     color: var(--satis-text-strong);
   }
+
+  input, textarea, select, button {
+    font-family: inherit;
+  }
 }
 
 :root {
@@ -71,10 +75,6 @@ body {
 #root {
   display: flex;
   flex-direction: column;
-}
-
-input, textarea, select, button {
-  font-family: inherit;
 }
 
 select {

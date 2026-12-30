@@ -1,6 +1,6 @@
 import { calculateBodyFatNavy, calculateLeanMass } from './calculations';
 import { resolveDaySchedule } from './schedule';
-import { format, startOfWeek, subWeeks, parseISO } from 'date-fns';
+import { differenceInCalendarDays, format, startOfWeek, subDays, subWeeks, parseISO } from 'date-fns';
 import { METRIC_COLORS } from './palette';
 
 // ── Linear regression ──────────────────────────────────────────────────────
@@ -111,6 +111,37 @@ export function buildLeanMassSeries(weightEntries, measurementEntries, profile) 
     })
     .filter(Boolean)
     .sort((a, b) => new Date(a.date) - new Date(b.date));
+}
+
+// Fat mass on each day lean mass is known.
+export function buildFatMassSeries(weightSeries, leanSeries) {
+  const weightOn = new Map(weightSeries.map((p) => [p.date, p.value]));
+  return leanSeries
+    .filter((p) => weightOn.has(p.date))
+    .map((p) => ({ date: p.date, value: Math.max(weightOn.get(p.date) - p.value, 0) }));
+}
+
+// Change from about two weeks before the latest reading, or from the first
+// reading if there is nothing that old. `days` is the real gap between the two.
+export function recentChange(series, days = 14) {
+  if (series.length < 2) return null;
+  const last = series[series.length - 1];
+  const gap = (p) => differenceInCalendarDays(parseISO(last.date), parseISO(p.date));
+  const from = series.findLast((p) => gap(p) >= days) ?? series[0];
+  if (gap(from) === 0) return null;
+  return { delta: last.value - from.value, days: gap(from) };
+}
+
+export function readingsSince(series, days) {
+  const since = format(subDays(new Date(), days), 'yyyy-MM-dd');
+  return series.filter((p) => p.date >= since);
+}
+
+// How far body fat has come from its first reading towards the goal, 0-100.
+export function bodyFatProgress(start, current, goal) {
+  if (current <= goal) return 100;
+  if (start <= current) return 0;
+  return ((start - current) / (start - goal)) * 100;
 }
 
 // ── Volume load ────────────────────────────────────────────────────────────
@@ -241,7 +272,8 @@ export function workoutScheduleConsistency(workoutLogs, completedDays, profile, 
       (t) => t && !REST_TYPES.has(String(t).toLowerCase()),
     );
     const ticked = completedDays?.[date] && Object.values(completedDays[date]).some(Boolean);
-    return { date, counts: isTraining, hit: isTraining && (loggedDone.has(date) || !!ticked) };
+    const done = loggedDone.has(date) || !!ticked;
+    return { date, counts: isTraining, hit: isTraining && done, done };
   });
 }
 
@@ -319,11 +351,30 @@ export function rollingConsistency(daily, window = 7, span = 30) {
   return { score, trend, series };
 }
 
+// The last `span` days for the workout grid, with the totals beside it. A session
+// still to do today is pending, not missed, so it can't break the run.
+export function workoutGrid(daily, todayStr, span = 30) {
+  const state = (d) => {
+    if (d.done ?? d.hit) return 'done';
+    if (d.counts === false) return 'rest';
+    return d.date === todayStr ? 'pending' : 'missed';
+  };
+  const days = daily.map((d) => ({ date: d.date, planned: d.counts !== false, state: state(d) }));
+  let streak = 0;
+  for (const d of days.toReversed()) {
+    if (d.state === 'missed') break;
+    if (d.planned && d.state === 'done') streak += 1;
+  }
+  const shown = days.slice(-span);
+  const planned = shown.filter((d) => d.planned && d.state !== 'pending');
+  return { days: shown, streak, planned: planned.length, done: planned.filter((d) => d.state === 'done').length };
+}
+
 // Percentage of days hit this calendar month vs the previous one. Null until
 // two calendar months of data exist.
 export function monthlyConsistencyChange(daily) {
   const byMonth = {};
-  daily.forEach((d) => {
+  daily.filter((d) => d.counts !== false).forEach((d) => {
     const m = d.date.slice(0, 7);
     if (!byMonth[m]) byMonth[m] = { hits: 0, days: 0 };
     byMonth[m].days += 1;

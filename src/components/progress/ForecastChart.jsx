@@ -1,158 +1,89 @@
-import { format } from 'date-fns';
-import { PALETTE, TARGET_COLOR } from '../../utils/palette';
+import { useState } from 'react';
+import Card from '../ui/Card';
+import { METRIC_COLORS } from '../../utils/palette';
+import { forecastToTarget, readingsSince } from '../../utils/progressCalcs';
+import LineChart from './LineChart';
+import { shortDate, timeOf } from './format';
 
-const W = 320;
-const H = 132;
-const PAD = { top: 12, right: 12, bottom: 30, left: 30 };
-const CHART_W = W - PAD.left - PAD.right;
-const CHART_H = H - PAD.top - PAD.bottom;
+const DAY = 86400000;
+const WEEKS_AHEAD = 9;
 
-function toPoints(series, minDate, maxDate, minVal, maxVal) {
-  return series
-    .filter((p) => p.value != null)
-    .map((p) => {
-      const t = new Date(p.date).getTime();
-      const x = PAD.left + ((t - minDate) / (maxDate - minDate)) * CHART_W;
-      const y = PAD.top + (1 - (p.value - minVal) / (maxVal - minVal)) * CHART_H;
-      return { x, y };
-    });
+// Why there is no forecast, or null when there is one.
+function missingReason({ showProjection, target, reached, word, recentCount, forecast }) {
+  if (!showProjection) return 'Trend only — holding steady is the goal on maintain.';
+  if (target == null) return `Set a ${word} target in Settings to see your forecast.`;
+  if (reached) return `You've reached your ${word} goal. Set a new target in Settings to see another forecast.`;
+  if (recentCount < 3) {
+    const need = 3 - recentCount;
+    return `Log ${need} more measurement${need > 1 ? 's' : ''} in the last month to project a forecast.`;
+  }
+  return forecast ? null : 'Your recent trend is flat or moving away from your goal — no forecast yet.';
 }
 
-function polyline(pts) {
-  return pts.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
+function rateText(slopePerDay, unit) {
+  const week = Math.abs(slopePerDay * 7);
+  return `${slopePerDay < 0 ? 'losing' : 'gaining'} ${week.toFixed(week < 0.1 ? 2 : 1)}${unit} a week`;
 }
 
-// unit: '%' or ' kg' — used for axis + goal labels.
-// noForecastReason: null when projecting, else a short message to explain why.
-export default function ForecastChart({
-  primarySeries,
-  showProjection,
-  goalLabel,
-  unit = '',
-  noForecastReason,
-}) {
-  if (!primarySeries?.historical?.length) {
-    return (
-      <div className="text-xs text-text-muted text-center py-4">
-        No measurements in the last 8 weeks — log one to start your trend.
-      </div>
-    );
+// The goal's main metric over the last 8 weeks, carried forward to its target.
+// direction: which way the goal lies, 'up' or 'down'.
+export default function ForecastChart({ metric, label, unit, series, target, direction, showProjection }) {
+  const [now] = useState(() => Date.now());
+  const history = readingsSince(series, 56);
+  const word = label.toLowerCase();
+  const current = series.at(-1)?.value;
+  const reached = target != null && current != null && (direction === 'up' ? current >= target : current <= target);
+  const forecast = showProjection && target && !reached ? forecastToTarget(series, target) : null;
+  const reason = missingReason({ showProjection, target, reached, word, recentCount: readingsSince(series, 28).length, forecast });
+
+  const horizon = now + WEEKS_AHEAD * 7 * DAY;
+  let projection = null;
+  let hit = null;
+  if (forecast && history.length) {
+    const last = history.at(-1);
+    const meets = forecast.interceptDate.getTime();
+    if (meets <= horizon) hit = { t: meets, value: target };
+    const from = timeOf(last.date);
+    projection = [{ t: from, value: last.value }, hit ?? { t: horizon, value: last.value + (forecast.slope * (horizon - from)) / DAY }];
   }
-
-  const fmt = (v) => (unit === '%' ? `${v.toFixed(1)}%` : `${v.toFixed(1)}${unit}`);
-
-  const now = Date.now();
-  const minDate = now - 56 * 86400000;
-  const maxDate = now + 63 * 86400000;
-
-  const s = primarySeries;
-  const projecting = showProjection && s.projected && s.projected.length > 1;
-
-  const allVals = [
-    ...(s.historical || []).map((p) => p.value),
-    ...(projecting ? s.projected.map((p) => p.value) : []),
-    s.goalValue,
-  ].filter((v) => v != null);
-
-  if (allVals.length === 0) {
-    return (
-      <div className="text-xs text-text-muted text-center py-4">
-        Not enough data yet — keep logging.
-      </div>
-    );
-  }
-
-  let minVal = Math.min(...allVals) * 0.97;
-  let maxVal = Math.max(...allVals) * 1.03;
-  if (minVal === maxVal) {
-    minVal -= 1;
-    maxVal += 1;
-  }
-
-  const xNow = PAD.left + ((now - minDate) / (maxDate - minDate)) * CHART_W;
-  const yOf = (v) => PAD.top + (1 - (v - minVal) / (maxVal - minVal)) * CHART_H;
-
-  const histPts = toPoints(s.historical, minDate, maxDate, minVal, maxVal);
-  const projPts = projecting ? toPoints(s.projected, minDate, maxDate, minVal, maxVal) : [];
-  const goalY = s.goalValue != null ? yOf(s.goalValue) : null;
-  const interceptX = s.interceptDate
-    ? PAD.left + ((s.interceptDate.getTime() - minDate) / (maxDate - minDate)) * CHART_W
-    : null;
 
   return (
-    <div>
-      <svg viewBox={`0 0 ${W} ${H}`} width="100%" style={{ overflow: 'visible' }}>
-        {/* Y-axis labels (top = max, bottom = min) */}
-        <text x={PAD.left - 4} y={PAD.top + 4} fill={PALETTE.textSecondary} fontSize="8" textAnchor="end">
-          {fmt(maxVal)}
-        </text>
-        <text x={PAD.left - 4} y={PAD.top + CHART_H} fill={PALETTE.textSecondary} fontSize="8" textAnchor="end">
-          {fmt(minVal)}
-        </text>
-
-        {/* Grid lines */}
-        {[0, 0.5, 1].map((f) => (
-          <line
-            key={f}
-            x1={PAD.left} y1={PAD.top + f * CHART_H}
-            x2={W - PAD.right} y2={PAD.top + f * CHART_H}
-            stroke={PALETTE.border} strokeWidth="1"
-          />
-        ))}
-
-        {/* Today marker */}
-        <line
-          x1={xNow} y1={PAD.top} x2={xNow} y2={PAD.top + CHART_H}
-          stroke={PALETTE.textDim} strokeWidth="1" strokeDasharray="3 3"
-        />
-        <text x={xNow} y={PAD.top + CHART_H + 10} fill={PALETTE.textSecondary} fontSize="8" textAnchor="middle">today</text>
-        <text x={PAD.left} y={PAD.top + CHART_H + 10} fill={PALETTE.textSecondary} fontSize="8" textAnchor="start">8 wks ago</text>
-        <text x={W - PAD.right} y={PAD.top + CHART_H + 10} fill={PALETTE.textSecondary} fontSize="8" textAnchor="end">+9 wks</text>
-
-        {/* Goal line + label */}
-        {goalY != null && (
-          <>
-            <line
-              x1={PAD.left} y1={goalY} x2={W - PAD.right} y2={goalY}
-              stroke={TARGET_COLOR} strokeWidth="1" strokeDasharray="4 4" opacity="0.5"
-            />
-            <text x={W - PAD.right} y={goalY - 3} fill={TARGET_COLOR} fontSize="8" textAnchor="end">
-              goal {fmt(s.goalValue)}
-            </text>
-          </>
-        )}
-
-        {/* Historical (solid) */}
-        {histPts.length > 1 && (
-          <polyline points={polyline(histPts)} fill="none" stroke={s.color} strokeWidth="1.5" />
-        )}
-        {histPts.map((p, i) => (
-          <circle key={i} cx={p.x} cy={p.y} r="2" fill={s.color} />
-        ))}
-
-        {/* Projected (dashed) */}
-        {projPts.length > 1 && (
-          <polyline points={polyline(projPts)} fill="none" stroke={s.color} strokeWidth="1.5" strokeDasharray="4 3" opacity="0.7" />
-        )}
-
-        {/* Goal intercept dot */}
-        {interceptX != null && goalY != null && interceptX <= W - PAD.right && (
-          <circle cx={interceptX} cy={goalY} r="4" fill={s.color} />
-        )}
-      </svg>
-
-      {noForecastReason ? (
-        <div className="mt-2 px-3 py-2 rounded-lg text-xs text-text-muted" style={{ background: PALETTE.page }}>
-          {noForecastReason}
-        </div>
-      ) : (
-        s.weeksToGoal != null && (
-          <div className="mt-2 px-3 py-2 rounded-lg text-xs" style={{ background: PALETTE.page, color: PALETTE.success }}>
-            At this rate you'll reach {goalLabel} in ~{s.weeksToGoal} weeks
-            {s.interceptDate && ` — around ${format(s.interceptDate, 'd MMM')}`}
+    <Card>
+      <div className="text-sm font-medium text-text-strong">
+        {showProjection && target ? `Forecast to ${target}${unit} ${word}` : `${label} trend`}
+      </div>
+      {forecast && (
+        <>
+          <div className="font-serif text-[19px] text-text-strong mt-2">Around {shortDate(forecast.interceptDate)}</div>
+          <div className="text-[13px] text-text-muted mt-0.5">
+            About {forecast.weeksAway} week{forecast.weeksAway === 1 ? '' : 's'} away, {rateText(forecast.slope, unit)}
           </div>
-        )
+        </>
       )}
-    </div>
+
+      {history.length === 0 ? (
+        <p className="text-xs text-text-muted text-center py-4">No measurements in the last 8 weeks — log one to start your trend.</p>
+      ) : (
+        <div className="mt-3.5">
+          <LineChart
+            points={history.map((p) => ({ t: timeOf(p.date), value: p.value }))}
+            color={METRIC_COLORS[metric]}
+            domain={[now - 56 * DAY, horizon]}
+            height={150}
+            goal={target}
+            projection={projection}
+            hit={hit}
+            now={now}
+            labels={[
+              { t: now - 56 * DAY, text: '8 weeks ago', anchor: 'start' },
+              { t: now, text: 'Today', anchor: 'middle' },
+              { t: horizon, text: `In ${WEEKS_AHEAD} weeks`, anchor: 'end' },
+            ]}
+            said={`${label} for the last 8 weeks${forecast ? `, with a forecast reaching ${target}${unit} around ${shortDate(forecast.interceptDate)}` : ''}`}
+          />
+        </div>
+      )}
+      {reason && <p className="mt-3 px-3 py-2 rounded-lg bg-surface text-xs text-text-muted">{reason}</p>}
+    </Card>
   );
 }
