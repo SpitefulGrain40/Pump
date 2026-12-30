@@ -128,6 +128,17 @@ export function useWorkoutSchedule() {
     }));
   };
 
+  // Set one day, or clear it with null. Written straight away rather than on the
+  // next render, because Undo can be tapped after this screen has gone.
+  const setDay = (dateStr, day) => {
+    const next = JSON.parse(localStorage.getItem('pump-workout-schedule') || '{}');
+    if (day == null) delete next[dateStr];
+    else next[dateStr] = day;
+    localStorage.setItem('pump-workout-schedule', JSON.stringify(next));
+    window.dispatchEvent(new CustomEvent('local-storage-update', { detail: { key: 'pump-workout-schedule' } }));
+    setSchedule(next);
+  };
+
   const getWorkoutForDate = (date) => {
     const dateStr = format(typeof date === 'string' ? parseISO(date) : date, 'yyyy-MM-dd');
     return schedule[dateStr] || null;
@@ -177,6 +188,7 @@ export function useWorkoutSchedule() {
 
   return {
     schedule,
+    setDay,
     setWorkoutForDate,
     getWorkoutForDate,
     getWorkoutTemplate,

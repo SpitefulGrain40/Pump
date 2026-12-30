@@ -1,21 +1,11 @@
 import { BarbellIcon } from '@phosphor-icons/react';
+import { getActivity, readDay } from '../../utils/activities';
 import Badge from '../ui/Badge';
 import Button from '../ui/Button';
 import Card from '../ui/Card';
 
-const ACTIVITY_LABELS = {
-  push: 'Push', pull: 'Pull', legs: 'Legs', power: 'Power', strength: 'Strength',
-  bike: 'Bike', bikesprints: 'Bike sprints', hiit: 'HIIT', skate: 'Skate', ride: 'Big ride',
-  yoga: 'Yoga', core: 'Core', active: 'Active recovery', rest: 'Rest day', family: 'Family time',
-};
 const REST_TEXT = { family: 'Family time — enjoy your day off.', rest: 'Recovery day — stretch and rest.' };
 const SHOWN = 3;
-
-// A day is either a plain type ("push") or { lunch, evening } sessions.
-function readSession(day) {
-  if (typeof day === 'string') return { type: day, notes: '' };
-  return { type: day?.lunch?.type ?? day?.evening?.type ?? null, notes: day?.lunch?.notes ?? day?.evening?.notes ?? '' };
-}
 
 function Exercises({ template }) {
   const extra = template.exercises.length - SHOWN;
@@ -34,9 +24,10 @@ function Exercises({ template }) {
 }
 
 export default function TrainingToday({ day, getTemplate, done, onStart, onOpenSchedule }) {
-  const { type, notes } = readSession(day);
+  const { lunch, evening } = readDay(day);
+  const { type, notes } = lunch ?? evening ?? {};
   const template = type ? getTemplate(type) : null;
-  const label = template?.name || ACTIVITY_LABELS[type] || (type ? type.charAt(0).toUpperCase() + type.slice(1) : 'No workout scheduled');
+  const label = template?.name || getActivity(type).label || 'No workout scheduled';
   const hasExercises = template?.exercises?.length > 0;
 
   return (

@@ -1,733 +1,284 @@
-import { useState, useEffect } from 'react';
-import {
-  CaretLeftIcon, CaretRightIcon, BarbellIcon, CoffeeIcon, BicycleIcon, FlameIcon,
-  FootprintsIcon, XIcon, PencilSimpleLineIcon, TrashIcon, ClockIcon, TargetIcon, MoonIcon, CheckCircleIcon, CircleIcon, SparkleIcon, BellIcon, PlayIcon
-} from '@phosphor-icons/react';
+import { useRef, useState } from 'react';
+import { addDays, differenceInCalendarWeeks, eachDayOfInterval, format, isToday, max, min, parseISO, startOfWeek } from 'date-fns';
+import { CaretLeftIcon, CaretRightIcon } from '@phosphor-icons/react';
 import { useWorkoutSchedule, useWorkoutTemplates } from '../hooks/useWorkoutLogs';
 import { useUserProfile } from '../hooks/useUserProfile';
-import { resolveDaySchedule, hasCycleTemplate } from '../utils/schedule';
 import { useLocalStorage } from '../hooks/useLocalStorage';
-import { format, addDays, startOfWeek, isToday, parseISO, getDay, differenceInDays } from 'date-fns';
+import { getActivity, readDay } from '../utils/activities';
+import { getPhaseLabel, resolveDaySchedule } from '../utils/schedule';
+import { showToast } from '../utils/toast';
 import WorkoutLogger from './WorkoutLogger';
+import DayDetails from './schedule/DayDetails';
+import DayEditor from './schedule/DayEditor';
+import DayStrip from './schedule/DayStrip';
+import PlanningBanner from './schedule/PlanningBanner';
+import BottomSheet from './ui/BottomSheet';
+import Card from './ui/Card';
+import DayTile from './ui/DayTile';
+import ScreenHeader from './ui/ScreenHeader';
 
-const ACTIVITY_CONFIG = {
-  push: { label: 'Push', icon: BarbellIcon, color: 'bg-forest text-accent', emoji: '💪' },
-  pull: { label: 'Pull', icon: BarbellIcon, color: 'bg-forest text-accent', emoji: '💪' },
-  legs: { label: 'Legs', icon: BarbellIcon, color: 'bg-warm text-warning', emoji: '🦵' },
-  power: { label: 'Power', icon: BarbellIcon, color: 'bg-forest text-accent', emoji: '⚡' },
-  strength: { label: 'Strength', icon: BarbellIcon, color: 'bg-forest text-accent', emoji: '💪' },
-  bike: { label: 'Bike', icon: BicycleIcon, color: 'bg-cool text-info', emoji: '🚴' },
-  bikesprints: { label: 'Sprints', icon: BicycleIcon, color: 'bg-cool text-info', emoji: '🚴' },
-  hiit: { label: 'HIIT', icon: FlameIcon, color: 'bg-warm text-warning', emoji: '🔥' },
-  skate: { label: 'Skate', icon: FootprintsIcon, color: 'bg-cool text-info', emoji: '🛹' },
-  ride: { label: 'Big Ride', icon: BicycleIcon, color: 'bg-cool text-info', emoji: '🚴' },
-  rest: { label: 'Rest', icon: CoffeeIcon, color: 'bg-rest text-text-muted', emoji: '☕' },
-  active: { label: 'Active', icon: FootprintsIcon, color: 'bg-rest text-text-muted', emoji: '🚶' },
-  yoga: { label: 'Yoga', icon: FootprintsIcon, color: 'bg-rest text-text-muted', emoji: '🧘' },
-  core: { label: 'Core', icon: BarbellIcon, color: 'bg-warm text-warning', emoji: '🔥' },
-  family: { label: 'Family', icon: CoffeeIcon, color: 'bg-surface-light text-text', emoji: '👨‍👧' },
-};
+const MONDAY = { weekStartsOn: 1 };
+const toDateStr = (date) => format(date, 'yyyy-MM-dd');
+const range = (start, days) => eachDayOfInterval({ start, end: addDays(start, days - 1) }).map(toDateStr);
 
-// Custom types like push_b, pull_a, legs_b inherit config from their base type (push, pull, legs)
-const getActivityConfig = (type) =>
-  ACTIVITY_CONFIG[type] || ACTIVITY_CONFIG[type?.split('_')[0]] || null;
+const RELATIVE_WEEKS = { '-1': 'Last week', 0: 'This week', 1: 'Next week' };
+
+function ArrowButton({ icon: Icon, label, onClick }) {
+  return (
+    <button type="button" onClick={onClick} aria-label={label} className="w-11 h-11 shrink-0 flex items-center justify-center bg-surface border border-border rounded-xl text-text-muted">
+      <Icon size={18} />
+    </button>
+  );
+}
+
+function ViewSwitch({ view, onChange }) {
+  return (
+    <div className="flex gap-1 p-1 bg-surface border border-border rounded-xl" role="group" aria-label="View">
+      {[['fortnight', 'Fortnight'], ['day', 'Day']].map(([id, label]) => (
+        <button
+          key={id}
+          type="button"
+          onClick={() => onChange(id)}
+          aria-pressed={view === id}
+          className={`flex-1 min-h-10 rounded-[9px] text-[12.5px] font-semibold ${view === id ? 'bg-accent-dim text-text-strong' : 'text-text-muted'}`}
+        >
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function PhaseLabel({ phase }) {
+  if (!phase) return null;
+  return (
+    <span className="flex items-center gap-1.5 font-sans text-xs text-text-muted">
+      {phase.dot && <span className={`w-1.5 h-1.5 rounded-full ${phase.dot}`} />}{phase.label}
+    </span>
+  );
+}
 
 export default function Schedule({ onNavigate, onOpenCoach }) {
-  const { schedule, setSchedule, getFortnightSchedule } = useWorkoutSchedule();
+  const { schedule, setDay } = useWorkoutSchedule();
   const { getTemplate } = useWorkoutTemplates();
   const { profile, getWeekTypeForDate } = useUserProfile();
   const [completedDays, setCompletedDays] = useLocalStorage('pump-completed-workouts', {});
 
-  const [startDate, setStartDate] = useState(startOfWeek(new Date(), { weekStartsOn: 1 }));
-  const [selectedDay, setSelectedDay] = useState(null);
-  const [showDayDetail, setShowDayDetail] = useState(false);
-  const [editMode, setEditMode] = useState(false);
-  const [editData, setEditData] = useState(null);
-  const [showPlanningBanner, setShowPlanningBanner] = useState(false);
+  const [view, setView] = useState('fortnight');
+  const [startDate, setStartDate] = useState(() => startOfWeek(new Date(), MONDAY));
+  const [selected, setSelected] = useState(() => toDateStr(new Date()));
+  const [sheet, setSheet] = useState(null); // { dateStr, editing }
   const [activeWorkout, setActiveWorkout] = useState(null);
+  const touchStart = useRef(null);
 
-  const days = getFortnightSchedule(startDate);
-  const firstWeekType = getWeekTypeForDate(startDate);
+  const pattern = profile.schedulePattern;
+  // Cycles shorter than a fortnight (such as 4 on, 4 off) change phase by the day, not the week
+  const byDay = !!pattern?.cycleStart && pattern.labels?.length > 0 && pattern.cycleLength > 0 && pattern.cycleLength < 14;
+  const showWeekType = pattern?.type === 'alternating' || pattern?.type === 'custom';
 
-  // Per-day phase label — for day-level cycles (e.g. 4-on/4-off with cycleLength 8)
-  const getDayPhase = (dateStr) => {
-    const sp = profile.schedulePattern;
-    if (!sp?.cycleStart || !sp?.labels?.length || !sp?.cycleLength) return null;
+  const dayFor = (dateStr) => readDay(resolveDaySchedule(profile, schedule, dateStr));
+
+  const phaseFor = (dateStr) => {
+    if (byDay) {
+      const label = getPhaseLabel(pattern, dateStr);
+      const on = label === pattern.labels[0];
+      return { label, shift: on ? 'day' : 'off', dot: on ? 'bg-accent' : 'bg-off' };
+    }
+    return showWeekType ? { label: getWeekTypeForDate(parseISO(dateStr)) } : null;
+  };
+
+  const tileFor = (dateStr) => {
     const date = parseISO(dateStr);
-    const startDate = parseISO(sp.cycleStart);
-    const daysDiff = differenceInDays(date, startDate);
-    const posInCycle = ((daysDiff % sp.cycleLength) + sp.cycleLength) % sp.cycleLength;
-    const daysPerPhase = sp.cycleLength / sp.labels.length;
-    const phaseIndex = Math.floor(posInCycle / daysPerPhase);
-    return sp.labels[phaseIndex] ?? sp.labels[0];
+    const day = dayFor(dateStr);
+    const status = completedDays[dateStr] ?? {};
+    const sessions = ['lunch', 'evening'].filter((key) => day[key]);
+    const main = getActivity((day.lunch ?? day.evening)?.type);
+    const phase = phaseFor(dateStr);
+    return {
+      day: format(date, 'EEE'),
+      date: format(date, 'd'),
+      activity: sessions.map((key) => getActivity(day[key].type).label).join(' and ') || 'Nothing planned',
+      tint: main.tint,
+      today: isToday(date),
+      done: sessions.length > 0 && sessions.every((key) => status[key]),
+      shift: phase?.shift,
+      shiftLabel: phase?.label,
+      icon: (
+        <>
+          {main.emoji}
+          {sessions.length > 1 && (
+            <span className="flex justify-center gap-1 mt-1">
+              {sessions.map((key) => <span key={key} className={`w-1 h-1 rounded-full ${status[key] ? 'bg-success' : 'bg-text'}`} />)}
+            </span>
+          )}
+        </>
+      ),
+    };
   };
 
-  // Whether this pattern uses day-level phases (cycleLength < 14, e.g. 4-on/4-off = 8)
-  const isDayLevelCycle = profile.schedulePattern?.cycleLength > 0 && profile.schedulePattern?.cycleLength < 14;
-  // Derive second week label from the schedule pattern labels array
-  const scheduleLabels = profile.schedulePattern?.labels || ['A', 'B'];
-  const firstLabelIdx = scheduleLabels.indexOf(firstWeekType);
-  const secondWeekType = scheduleLabels[(firstLabelIdx + 1) % scheduleLabels.length] ?? firstWeekType;
-  // Only show the cycle label for alternating/custom patterns (not fixed/rotating with day-level shifts)
-  const showCycleLabel = profile.schedulePattern?.type === 'alternating' || profile.schedulePattern?.type === 'custom';
-
-  // Check if today falls within the displayed fortnight
-  const today = new Date();
-  const todayStr = format(today, 'yyyy-MM-dd');
-  const firstWeekDates = days.slice(0, 7).map(d => d.date);
-  const secondWeekDates = days.slice(7, 14).map(d => d.date);
-  const isFirstWeekCurrent = firstWeekDates.includes(todayStr);
-  const isSecondWeekCurrent = secondWeekDates.includes(todayStr);
-
-  // Check if planning banner should show
-  useEffect(() => {
-    const shouldShow = checkShouldShowBanner();
-    setShowPlanningBanner(shouldShow);
-  }, [schedule]);
-
-  const getNextMonday = (date) => {
-    const d = new Date(date);
-    const day = d.getDay();
-    const daysUntilMonday = day === 0 ? 1 : 8 - day;
-    d.setDate(d.getDate() + daysUntilMonday);
-    d.setHours(0, 0, 0, 0);
-    return d;
+  const weekTitle = (monday) => {
+    const relative = RELATIVE_WEEKS[differenceInCalendarWeeks(monday, new Date(), MONDAY)] ?? `Week of ${format(monday, 'd MMM')}`;
+    if (!showWeekType) return relative;
+    const type = getWeekTypeForDate(monday);
+    return `${type.length === 1 ? `Week ${type}` : type} · ${relative}`;
   };
 
-  const checkWeekHasData = (monday) => {
-    for (let i = 0; i < 7; i++) {
-      const date = addDays(monday, i);
-      const dateStr = format(date, 'yyyy-MM-dd');
-      if (schedule[dateStr]) return true;
-    }
-    return false;
+  const toggleComplete = (dateStr, session) => {
+    setCompletedDays((prev) => ({ ...prev, [dateStr]: { ...prev[dateStr], [session]: !prev[dateStr]?.[session] } }));
   };
 
-  const checkShouldShowBanner = () => {
-    // A cycle template auto-fills every week, so there's nothing to "plan".
-    if (hasCycleTemplate(profile)) return false;
-
-    const today = new Date();
-    const dayOfWeek = getDay(today); // 0=Sun, 5=Fri, 6=Sat
-
-    // Only show Fri (5), Sat (6), Sun (0)
-    if (dayOfWeek !== 0 && dayOfWeek !== 5 && dayOfWeek !== 6) return false;
-
-    // Check if snoozed
-    const snoozedUntil = localStorage.getItem('pump-planning-snoozed');
-    if (snoozedUntil && new Date(snoozedUntil) > today) return false;
-
-    // Check if next week is empty
-    const nextMonday = getNextMonday(today);
-    return !checkWeekHasData(nextMonday);
+  const clearDay = (dateStr) => {
+    const before = schedule[dateStr];
+    setDay(dateStr, null);
+    setSheet(null);
+    showToast('Day cleared', { onUndo: () => setDay(dateStr, before) });
   };
 
-  const handleAskCoach = () => {
-    const nextMonday = getNextMonday(new Date());
-    const twoWeeksOut = addDays(nextMonday, 13);
-    const nextWeekType = getWeekTypeForDate(nextMonday);
-    const prompt = `Plan my schedule for the next two weeks (${format(nextMonday, 'MMM d')} - ${format(twoWeeksOut, 'MMM d')}). Next week is Week ${nextWeekType}.`;
-
-    localStorage.setItem('pump-pending-coach-prompt', prompt);
-    setShowPlanningBanner(false);
-
-    if (onOpenCoach) {
-      onOpenCoach();
-    } else if (onNavigate) {
-      onNavigate('coach');
-    }
-  };
-
-  const handleSnooze = () => {
-    const snoozeUntil = new Date();
-    snoozeUntil.setHours(snoozeUntil.getHours() + 24);
-    localStorage.setItem('pump-planning-snoozed', snoozeUntil.toISOString());
-    setShowPlanningBanner(false);
-  };
-
-  const handleDismissBanner = () => {
-    const nextMonday = getNextMonday(new Date());
-    localStorage.setItem('pump-planning-snoozed', nextMonday.toISOString());
-    setShowPlanningBanner(false);
-  };
-
-  const toggleComplete = (dateStr, session = 'lunch') => {
-    setCompletedDays(prev => {
-      const dayStatus = prev[dateStr] || {};
-      return {
-        ...prev,
-        [dateStr]: {
-          ...dayStatus,
-          [session]: !dayStatus[session]
-        }
-      };
-    });
-  };
-
-  const isCompleted = (dateStr, session = 'lunch') => {
-    return completedDays[dateStr]?.[session] || false;
-  };
-
-  const handlePrevWeek = () => setStartDate((d) => addDays(d, -7));
-  const handleNextWeek = () => setStartDate((d) => addDays(d, 7));
-
-  const handleDayClick = (day) => {
-    setSelectedDay(day);
-    const dayData = resolveDaySchedule(profile, schedule, day.date);
-    setEditData(typeof dayData === 'object' ? { ...dayData } : { type: dayData || null });
-    setShowDayDetail(true);
-    setEditMode(false);
-  };
-
-  const handleSaveDay = () => {
-    if (selectedDay && editData) {
-      setSchedule(prev => ({
-        ...prev,
-        [selectedDay.date]: editData
-      }));
-    }
-    setShowDayDetail(false);
-    setSelectedDay(null);
-    setEditMode(false);
-  };
-
-  const handleClearDay = () => {
-    if (selectedDay) {
-      setSchedule(prev => {
-        const newSchedule = { ...prev };
-        delete newSchedule[selectedDay.date];
-        return newSchedule;
-      });
-    }
-    setShowDayDetail(false);
-    setSelectedDay(null);
-  };
-
-  const getDayDisplay = (dayData) => {
-    if (!dayData) return { icon: null, color: 'bg-surface', label: '', emoji: '' };
-    if (typeof dayData === 'string') {
-      return getActivityConfig(dayData) || { icon: null, color: 'bg-surface', label: dayData, emoji: '' };
-    }
-    const mainType = dayData.lunch?.type || dayData.evening?.type || dayData.type;
-    return getActivityConfig(mainType) || { icon: null, color: 'bg-surface', label: '', emoji: '' };
-  };
-
-  const hasExercises = (type) => {
-    const template = getTemplate(type);
-    return template?.exercises && template.exercises.length > 0;
-  };
-
-  const handleStartWorkout = (session, sessionType) => {
-    const template = getTemplate(session.type);
-    if (!template?.exercises) return;
-
+  const startWorkout = (dateStr, sessionType) => {
+    const { type } = dayFor(dateStr)[sessionType];
     setActiveWorkout({
-      name: `${getActivityConfig(session.type)?.label || session.type} - ${format(parseISO(selectedDay.date), 'MMM d')}`,
-      date: selectedDay.date,
+      name: `${getActivity(type).label} · ${format(parseISO(dateStr), 'd MMM')}`,
+      date: dateStr,
       sessionType,
-      exercises: template.exercises
+      exercises: getTemplate(type).exercises,
     });
-    setShowDayDetail(false);
+    setSheet(null);
   };
 
-  const handleWorkoutClose = () => {
-    setActiveWorkout(null);
+  const details = (dateStr) => (
+    <DayDetails
+      day={dayFor(dateStr)}
+      completed={completedDays[dateStr]}
+      getTemplate={getTemplate}
+      onToggle={(session) => toggleComplete(dateStr, session)}
+      onStart={(session) => startWorkout(dateStr, session)}
+      onEdit={() => setSheet({ dateStr, editing: true })}
+      onClear={schedule[dateStr] != null ? () => clearDay(dateStr) : undefined}
+    />
+  );
+
+  const step = (days) => setSelected((current) => toDateStr(addDays(parseISO(current), days)));
+  const onTouchEnd = (e) => {
+    const { clientX, clientY } = e.changedTouches[0];
+    const dx = clientX - touchStart.current.x;
+    if (Math.abs(dx) > 60 && Math.abs(dx) > 2 * Math.abs(clientY - touchStart.current.y)) step(dx < 0 ? 1 : -1);
   };
 
-  const renderDayCard = (day) => {
-    const dayData = resolveDaySchedule(profile, schedule, day.date);
-    const display = getDayDisplay(dayData);
-    const dayIsToday = isToday(parseISO(day.date));
-    const hasEvening = dayData && typeof dayData === 'object' && dayData.evening;
-    const hasLunch = dayData && typeof dayData === 'object' && dayData.lunch;
-    const lunchDone = isCompleted(day.date, 'lunch');
-    const eveningDone = isCompleted(day.date, 'evening');
-    const allDone = hasLunch && hasEvening ? (lunchDone && eveningDone) : (hasLunch ? lunchDone : (hasEvening ? eveningDone : false));
-    // Day-level phase colouring (e.g. 4-on/4-off)
-    const phase = isDayLevelCycle ? getDayPhase(day.date) : null;
-    const sp = profile.schedulePattern;
-    const isOnPhase = phase && sp?.labels && sp.labels.indexOf(phase) === 0;
-    const phaseColor = phase
-      ? (isOnPhase ? 'bg-forest' : 'bg-surface')
-      : '';
-    const phaseDotColor = phase
-      ? (isOnPhase ? 'bg-accent' : 'bg-off')
-      : '';
-    const tileBase = phase ? phaseColor : display.color;
-    const todayRing = dayIsToday ? 'ring-2 ring-accent' : '';
+  const weeks = [startDate, addDays(startDate, 7)];
+  // Two weeks back to four ahead, stretched to reach the chosen day
+  const thisWeek = startOfWeek(new Date(), MONDAY);
+  const stripDays = eachDayOfInterval({
+    start: min([addDays(thisWeek, -14), parseISO(selected)]),
+    end: max([addDays(thisWeek, 34), parseISO(selected)]),
+  }).map(toDateStr);
+  const shown = view === 'day' ? [selected] : range(startDate, 14);
+  const legend = [...new Map(
+    shown.flatMap((dateStr) => ['lunch', 'evening'].map((key) => dayFor(dateStr)[key]?.type))
+      .filter(Boolean).map(getActivity).filter((a) => a.emoji).map((a) => [a.label, a]),
+  ).values()];
 
-    return (
-      <button
-        key={day.date}
-        onClick={() => handleDayClick(day)}
-        className={`p-2 rounded-lg text-center transition-all relative ${tileBase} ${todayRing}`}
-      >
-        {allDone && (
-          <div className="absolute top-1 right-1">
-            <CheckCircleIcon size={10} className="text-success" />
-          </div>
-        )}
-        {phase && !allDone && (
-          <div className={`absolute top-1 left-1 w-1.5 h-1.5 rounded-full ${phaseDotColor}`} />
-        )}
-        <div className="text-xs text-text-muted mb-1">{day.dayOfWeek}</div>
-        <div className={`text-sm font-medium ${dayIsToday ? 'text-accent' : ''}`}>
-          {format(parseISO(day.date), 'd')}
-        </div>
-        {display.emoji && (
-          <div className={`text-sm mt-1 ${allDone ? 'line-through opacity-60' : ''}`}>{display.emoji}</div>
-        )}
-        {hasEvening && (
-          <div className="flex justify-center mt-0.5">
-            <div className={`w-1 h-1 rounded-full mx-0.5 ${lunchDone ? 'bg-success' : 'bg-current'}`} />
-            <div className={`w-1 h-1 rounded-full mx-0.5 ${eveningDone ? 'bg-success' : 'bg-current'}`} />
-          </div>
-        )}
-      </button>
-    );
-  };
-
-  const renderWorkoutDetails = (type) => {
-    const template = getTemplate(type);
-    if (!template) return null;
-
-    return (
-      <div className="mt-3 space-y-2">
-        {template.warmup && template.warmup.length > 0 && (
-          <div className="text-xs text-text-muted">
-            <span className="font-medium">Warm-up:</span> {template.warmup.join(', ')}
-          </div>
-        )}
-
-        {template.exercises && template.exercises.length > 0 && (
-          <div className="bg-surface-light rounded-lg overflow-hidden">
-            <table className="w-full text-xs">
-              <thead>
-                <tr className="text-text-muted border-b border-border">
-                  <th className="text-left p-2">Exercise</th>
-                  <th className="text-center p-2">Sets</th>
-                  <th className="text-center p-2">Reps</th>
-                  <th className="text-right p-2">Weight</th>
-                </tr>
-              </thead>
-              <tbody>
-                {template.exercises.map((ex, i) => (
-                  <tr key={i} className="border-b border-border/50 last:border-0">
-                    <td className="p-2 font-medium">{ex.name}</td>
-                    <td className="p-2 text-center">{ex.sets}</td>
-                    <td className="p-2 text-center">{ex.reps}</td>
-                    <td className="p-2 text-right text-text-muted">{ex.weight || '-'}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-
-        {template.intervals && (
-          <div className="bg-surface-light rounded-lg p-3 text-xs">
-            <div className="font-medium mb-1">Intervals</div>
-            <div className="text-text-muted">
-              {template.intervals.rounds}x: {template.intervals.work} / {template.intervals.rest}
-            </div>
-            {template.burnTarget && (
-              <div className="text-accent mt-1">Target: {template.burnTarget}</div>
-            )}
-          </div>
-        )}
-
-        {template.finisher && (
-          <div className="text-xs text-accent">+ {template.finisher}</div>
-        )}
-
-        {template.evening && (
-          <div className="mt-3 pt-3 border-t border-border">
-            <div className="text-xs text-text-muted mb-2 flex items-center gap-1">
-              <MoonIcon size={12} /> Evening: {template.evening.name} ({template.evening.duration}m)
-            </div>
-            {Array.isArray(template.evening.exercises) && template.evening.exercises[0]?.name ? (
-              <div className="bg-surface-light rounded-lg overflow-hidden">
-                <table className="w-full text-xs">
-                  <tbody>
-                    {template.evening.exercises.map((ex, i) => (
-                      <tr key={i} className="border-b border-border/50 last:border-0">
-                        <td className="p-2">{ex.name}</td>
-                        <td className="p-2 text-center">{ex.sets}x{ex.reps}</td>
-                        <td className="p-2 text-right text-text-muted">{ex.notes}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            ) : (
-              <div className="text-xs text-text-muted">
-                {template.evening.exercises?.join(', ')}
-              </div>
-            )}
-          </div>
-        )}
-      </div>
-    );
-  };
+  const owner = profile.name ? `${profile.name.split(' ')[0]}'s` : 'Your';
+  const sheetDate = sheet && parseISO(sheet.dateStr);
 
   return (
-    <div className="p-4">
-      {/* Planning Banner */}
-      {showPlanningBanner && (
-        <div className="mb-4 p-4 bg-accent/10 border border-accent/30 rounded-xl">
-          <div className="flex items-start gap-3">
-            <SparkleIcon className="text-accent mt-0.5 flex-shrink-0" size={20} />
-            <div className="flex-1">
-              <p className="font-medium">Next week isn't planned yet</p>
-              <p className="text-sm text-text-muted mt-1">
-                Let Coach set up your Week {getWeekTypeForDate(getNextMonday(new Date()))} schedule?
-              </p>
-            </div>
-            <button onClick={handleDismissBanner} className="text-text-muted p-1">
-              <XIcon size={18} />
-            </button>
+    <div className="px-5 pt-4 pb-20 space-y-4">
+      <ScreenHeader title="Schedule" subtitle={[`${owner} plan`, pattern?.description].filter(Boolean).join(' · ')} />
+
+      <PlanningBanner
+        profile={profile}
+        schedule={schedule}
+        getWeekType={getWeekTypeForDate}
+        onAskCoach={() => (onOpenCoach ? onOpenCoach() : onNavigate('coach'))}
+      />
+
+      <ViewSwitch view={view} onChange={setView} />
+
+      {view === 'fortnight' ? (
+        <>
+          <div className="flex items-center justify-between gap-3">
+            <ArrowButton icon={CaretLeftIcon} label="Back a week" onClick={() => setStartDate((d) => addDays(d, -7))} />
+            <span className="text-[13.5px] font-semibold text-text-strong">
+              {format(startDate, 'd MMM')} – {format(addDays(startDate, 13), 'd MMM yyyy')}
+            </span>
+            <ArrowButton icon={CaretRightIcon} label="Forward a week" onClick={() => setStartDate((d) => addDays(d, 7))} />
           </div>
-          <div className="flex gap-2 mt-3">
-            <button
-              onClick={handleAskCoach}
-              className="flex-1 py-2 bg-accent text-bg rounded-lg font-medium flex items-center justify-center gap-2"
-            >
-              <SparkleIcon size={16} />
-              Ask Coach
-            </button>
-            <button
-              onClick={handleSnooze}
-              className="px-4 py-2 bg-surface rounded-lg text-text-muted flex items-center gap-2"
-            >
-              <BellIcon size={16} />
-              24h
-            </button>
-          </div>
-        </div>
-      )}
-
-      <div className="flex items-center justify-between mb-6">
-        <div>
-          <h1 className="text-xl">Schedule</h1>
-          <p className="text-sm text-text-muted">
-            {showCycleLabel ? `${getWeekTypeForDate(new Date())} · ` : ''}{profile.name ? `${profile.name.split(' ')[0]}'s` : 'Your'} plan
-            {profile.schedulePattern?.description ? ` · ${profile.schedulePattern.description}` : ''}
-          </p>
-        </div>
-      </div>
-
-      {/* Week navigation */}
-      <div className="flex items-center justify-between mb-4">
-        <button onClick={handlePrevWeek} className="p-2 bg-surface rounded-lg">
-          <CaretLeftIcon size={20} />
-        </button>
-        <span className="font-medium">
-          {format(startDate, 'MMM d')} - {format(addDays(startDate, 13), 'MMM d, yyyy')}
-        </span>
-        <button onClick={handleNextWeek} className="p-2 bg-surface rounded-lg">
-          <CaretRightIcon size={20} />
-        </button>
-      </div>
-
-      {/* Week 1 */}
-      <div className="mb-4">
-        <h3 className="text-sm text-text-muted mb-2">
-          {showCycleLabel ? firstWeekType : 'This week'}{isFirstWeekCurrent ? ' (Current)' : ''}
-        </h3>
-        <div className="grid grid-cols-7 gap-1">
-          {days.slice(0, 7).map(renderDayCard)}
-        </div>
-      </div>
-
-      {/* Week 2 */}
-      <div className="mb-6">
-        <h3 className="text-sm text-text-muted mb-2">
-          {showCycleLabel ? secondWeekType : 'Next week'}{isSecondWeekCurrent ? ' (Current)' : ''}
-        </h3>
-        <div className="grid grid-cols-7 gap-1">
-          {days.slice(7, 14).map(renderDayCard)}
-        </div>
-      </div>
-
-      {/* Legend */}
-      <div className="bg-surface rounded-xl p-4">
-        <h3 className="text-sm mb-3">Activity Types</h3>
-        <div className="grid grid-cols-4 gap-2 text-xs">
-          {Object.entries(ACTIVITY_CONFIG).slice(0, 8).map(([key, config]) => (
-            <div key={key} className="flex items-center gap-1">
-              <span>{config.emoji}</span>
-              <span className="text-text-muted">{config.label}</span>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      {/* Day Detail Modal */}
-      {showDayDetail && selectedDay && (
-        <div className="fixed inset-0 bg-scrim flex items-end justify-center z-[60]">
-          <div className="bg-surface rounded-t-2xl w-full max-w-md max-h-[85vh] overflow-y-auto">
-            {/* Header */}
-            <div className="sticky top-0 bg-surface p-4 border-b border-border flex items-center justify-between">
-              <div>
-                <h3>
-                  {format(parseISO(selectedDay.date), 'EEEE, MMM d')}
-                </h3>
-                <p className="text-xs text-text-muted">
-                  {showCycleLabel ? `${getWeekTypeForDate(parseISO(selectedDay.date))} · ` : ''}{isToday(parseISO(selectedDay.date)) ? 'Today' : format(parseISO(selectedDay.date), 'yyyy')}
-                </p>
+          {weeks.map((monday) => (
+            <section key={toDateStr(monday)}>
+              <h2 className="satis-eyebrow font-sans mb-2">{weekTitle(monday)}</h2>
+              <div className="satis-week">
+                {range(monday, 7).map((dateStr) => (
+                  <DayTile key={dateStr} {...tileFor(dateStr)} onClick={() => setSheet({ dateStr })} />
+                ))}
               </div>
-              <button onClick={() => setShowDayDetail(false)} className="p-2">
-                <XIcon size={20} />
-              </button>
+            </section>
+          ))}
+        </>
+      ) : (
+        <>
+          <DayStrip days={stripDays.map((dateStr) => ({ dateStr, tile: tileFor(dateStr) }))} selected={selected} onSelect={setSelected} />
+          <section
+            onTouchStart={(e) => { touchStart.current = { x: e.touches[0].clientX, y: e.touches[0].clientY }; }}
+            onTouchEnd={onTouchEnd}
+          >
+            <div className="flex items-center gap-2 mb-3">
+              <div className="flex-1 min-w-0">
+                <h2 className="text-lg leading-tight mb-0.5">
+                  {isToday(parseISO(selected)) ? 'Today' : format(parseISO(selected), 'EEEE')} · {format(parseISO(selected), 'd MMM')}
+                </h2>
+                <PhaseLabel phase={phaseFor(selected)} />
+              </div>
+              <ArrowButton icon={CaretLeftIcon} label="Previous day" onClick={() => step(-1)} />
+              <ArrowButton icon={CaretRightIcon} label="Next day" onClick={() => step(1)} />
             </div>
+            {details(selected)}
+          </section>
+        </>
+      )}
 
-            <div className="p-4 space-y-4">
-              {!editMode ? (
-                <>
-                  {/* Lunch Session */}
-                  {editData?.lunch && (
-                    <div className={`bg-bg rounded-lg p-3 ${isCompleted(selectedDay.date, 'lunch') ? 'border-2 border-success' : ''}`}>
-                      <div className="flex items-center justify-between mb-1">
-                        <div className="flex items-center gap-2">
-                          <ClockIcon size={14} className="text-text-muted" />
-                          <span className="text-xs text-text-muted">Lunch Session</span>
-                        </div>
-                        <button
-                          onClick={() => toggleComplete(selectedDay.date, 'lunch')}
-                          className={`p-1 rounded ${isCompleted(selectedDay.date, 'lunch') ? 'text-success' : 'text-text-muted'}`}
-                        >
-                          {isCompleted(selectedDay.date, 'lunch') ? <CheckCircleIcon size={20} /> : <CircleIcon size={20} />}
-                        </button>
-                      </div>
-                      <div className={`font-medium flex items-center gap-2 ${isCompleted(selectedDay.date, 'lunch') ? 'line-through opacity-60' : ''}`}>
-                        <span>{getActivityConfig(editData.lunch.type)?.emoji}</span>
-                        <span>{getActivityConfig(editData.lunch.type)?.label || editData.lunch.type}</span>
-                      </div>
-                      {editData.lunch.notes && (
-                        <p className="text-sm text-text-muted mt-1">{editData.lunch.notes}</p>
-                      )}
-                      {renderWorkoutDetails(editData.lunch.type)}
-                      {hasExercises(editData.lunch.type) && !isCompleted(selectedDay.date, 'lunch') && (
-                        <button
-                          onClick={() => handleStartWorkout(editData.lunch, 'lunch')}
-                          className="mt-3 w-full py-2 bg-info text-bg rounded-lg font-medium flex items-center justify-center gap-2"
-                        >
-                          <PlayIcon size={16} />
-                          Start Workout
-                        </button>
-                      )}
-                    </div>
-                  )}
-
-                  {/* Evening Session */}
-                  {editData?.evening && (
-                    <div className={`bg-bg rounded-lg p-3 ${isCompleted(selectedDay.date, 'evening') ? 'border-2 border-success' : ''}`}>
-                      <div className="flex items-center justify-between mb-1">
-                        <div className="flex items-center gap-2">
-                          <MoonIcon size={14} className="text-text-muted" />
-                          <span className="text-xs text-text-muted">Evening Session</span>
-                        </div>
-                        <button
-                          onClick={() => toggleComplete(selectedDay.date, 'evening')}
-                          className={`p-1 rounded ${isCompleted(selectedDay.date, 'evening') ? 'text-success' : 'text-text-muted'}`}
-                        >
-                          {isCompleted(selectedDay.date, 'evening') ? <CheckCircleIcon size={20} /> : <CircleIcon size={20} />}
-                        </button>
-                      </div>
-                      <div className={`font-medium flex items-center gap-2 ${isCompleted(selectedDay.date, 'evening') ? 'line-through opacity-60' : ''}`}>
-                        <span>{getActivityConfig(editData.evening.type)?.emoji}</span>
-                        <span>{getActivityConfig(editData.evening.type)?.label || editData.evening.type}</span>
-                      </div>
-                      {editData.evening.notes && (
-                        <p className="text-sm text-text-muted mt-1">{editData.evening.notes}</p>
-                      )}
-                    </div>
-                  )}
-
-                  {/* Calories & Notes */}
-                  <div className="flex gap-3">
-                    {editData?.calories && (
-                      <div className="flex-1 bg-bg rounded-lg p-3">
-                        <div className="flex items-center gap-2 mb-1">
-                          <TargetIcon size={14} className="text-accent" />
-                          <span className="text-xs text-text-muted">Calories</span>
-                        </div>
-                        <div className="font-bold text-lg">{editData.calories}</div>
-                      </div>
-                    )}
-                    {editData?.notes && (
-                      <div className="flex-1 bg-bg rounded-lg p-3">
-                        <div className="text-xs text-text-muted mb-1">Notes</div>
-                        <p className="text-sm">{editData.notes}</p>
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Legacy type display */}
-                  {editData?.type && !editData?.lunch && !editData?.evening && (
-                    <div className="bg-bg rounded-lg p-3">
-                      <div className="font-medium">{getActivityConfig(editData.type)?.label || editData.type}</div>
-                      {renderWorkoutDetails(editData.type)}
-                    </div>
-                  )}
-
-                  {!editData?.type && !editData?.lunch && !editData?.evening && (
-                    <div className="text-center py-8 text-text-muted">
-                      <p>No activities planned</p>
-                      <p className="text-sm">Tap Edit to add a workout</p>
-                    </div>
-                  )}
-
-                  <div className="flex gap-2 pt-2">
-                    <button
-                      onClick={() => setEditMode(true)}
-                      className="flex-1 py-3 bg-accent text-bg rounded-lg font-medium flex items-center justify-center gap-2"
-                    >
-                      <PencilSimpleLineIcon size={18} />
-                      Edit
-                    </button>
-                    {(editData?.type || editData?.lunch || editData?.evening) && (
-                      <button
-                        onClick={handleClearDay}
-                        className="py-3 px-4 border border-danger text-danger rounded-lg"
-                      >
-                        <TrashIcon size={18} />
-                      </button>
-                    )}
-                  </div>
-                </>
-              ) : (
-                <>
-                  {/* Edit: Lunch */}
-                  <div>
-                    <label className="text-sm text-text-muted block mb-2">Lunch Session</label>
-                    <select
-                      value={editData?.lunch?.type || ''}
-                      onChange={(e) => setEditData(prev => ({
-                        ...prev,
-                        lunch: e.target.value ? { ...prev?.lunch, type: e.target.value } : undefined
-                      }))}
-                      className="w-full bg-bg border border-border-strong rounded-lg px-3 py-2 text-sm"
-                    >
-                      <option value="">No session</option>
-                      <optgroup label="Gym">
-                        <option value="push">💪 Push + Strength</option>
-                        <option value="pull">💪 Pull + Strength</option>
-                        <option value="legs">🦵 Legs</option>
-                      </optgroup>
-                      <optgroup label="Cardio">
-                        <option value="bike">🚴 Bike HIIT</option>
-                        <option value="bikesprints">🚴 Bike Sprints</option>
-                        <option value="ride">🚴 Big Ride (3-4hrs)</option>
-                        <option value="skate">🛹 Skate</option>
-                      </optgroup>
-                      <optgroup label="Other">
-                        <option value="rest">☕ Rest</option>
-                        <option value="family">👨‍👧 Family</option>
-                      </optgroup>
-                    </select>
-                    {editData?.lunch?.type && (
-                      <input
-                        type="text"
-                        placeholder="Notes (optional)"
-                        value={editData?.lunch?.notes || ''}
-                        onChange={(e) => setEditData(prev => ({
-                          ...prev,
-                          lunch: { ...prev.lunch, notes: e.target.value }
-                        }))}
-                        className="w-full mt-2 bg-bg border border-border-strong rounded-lg px-3 py-2 text-sm"
-                      />
-                    )}
-                  </div>
-
-                  {/* Edit: Evening */}
-                  <div>
-                    <label className="text-sm text-text-muted block mb-2">Evening Session</label>
-                    <select
-                      value={editData?.evening?.type || ''}
-                      onChange={(e) => setEditData(prev => ({
-                        ...prev,
-                        evening: e.target.value ? { ...prev?.evening, type: e.target.value } : undefined
-                      }))}
-                      className="w-full bg-bg border border-border-strong rounded-lg px-3 py-2 text-sm"
-                    >
-                      <option value="">No session</option>
-                      <option value="skate">🛹 Skate</option>
-                      <option value="yoga">🧘 Yoga/Mobility</option>
-                      <option value="core">🔥 Core</option>
-                      <option value="active">🚶 Active Recovery</option>
-                      <option value="rest">☕ Rest</option>
-                      <option value="family">👨‍👧 Family</option>
-                    </select>
-                    {editData?.evening?.type && (
-                      <input
-                        type="text"
-                        placeholder="Notes (optional)"
-                        value={editData?.evening?.notes || ''}
-                        onChange={(e) => setEditData(prev => ({
-                          ...prev,
-                          evening: { ...prev.evening, notes: e.target.value }
-                        }))}
-                        className="w-full mt-2 bg-bg border border-border-strong rounded-lg px-3 py-2 text-sm"
-                      />
-                    )}
-                  </div>
-
-                  {/* Edit: Calories */}
-                  <div>
-                    <label className="text-sm text-text-muted block mb-2">Calorie Target</label>
-                    <input
-                      type="number"
-                      placeholder={`Default: ${profile.calorieTarget?.max || 2300}`}
-                      value={editData?.calories || ''}
-                      onChange={(e) => setEditData(prev => ({
-                        ...prev,
-                        calories: e.target.value ? parseInt(e.target.value) : undefined
-                      }))}
-                      className="w-full bg-bg border border-border-strong rounded-lg px-3 py-2 text-sm"
-                    />
-                  </div>
-
-                  {/* Edit: Notes */}
-                  <div>
-                    <label className="text-sm text-text-muted block mb-2">Day Notes</label>
-                    <textarea
-                      placeholder="e.g., Bed by 11:30pm, Kitchen closed 9pm..."
-                      value={editData?.notes || ''}
-                      onChange={(e) => setEditData(prev => ({ ...prev, notes: e.target.value }))}
-                      rows={2}
-                      className="w-full bg-bg border border-border-strong rounded-lg px-3 py-2 text-sm resize-none"
-                    />
-                  </div>
-
-                  <div className="flex gap-2 pt-2">
-                    <button
-                      onClick={() => setEditMode(false)}
-                      className="flex-1 py-3 bg-surface-light rounded-lg text-text-muted"
-                    >
-                      Cancel
-                    </button>
-                    <button
-                      onClick={handleSaveDay}
-                      className="flex-1 py-3 bg-accent text-bg rounded-lg font-medium"
-                    >
-                      Save
-                    </button>
-                  </div>
-                </>
-              )}
+      {(byDay || legend.length > 0) && (
+        <Card>
+          {byDay && (
+            <div className={legend.length > 0 ? 'pb-3.5 mb-3.5 border-b border-border' : ''}>
+              <div className="satis-eyebrow mb-2.5">Shift rota</div>
+              <div className="flex flex-wrap gap-x-4 gap-y-1.5">
+                {pattern.labels.map((label, i) => (
+                  <span key={label} className="flex items-center gap-1.5 text-xs">
+                    <span className={`w-1.5 h-1.5 rounded-full ${i === 0 ? 'bg-accent' : 'bg-off'}`} />{label}
+                  </span>
+                ))}
+              </div>
             </div>
+          )}
+          {!byDay && <div className="satis-eyebrow mb-2.5">Activities</div>}
+          <div className="flex flex-wrap gap-x-4 gap-y-1.5">
+            {legend.map(({ label, emoji }) => (
+              <span key={label} className="flex items-center gap-1.5 text-xs text-text-muted"><span aria-hidden>{emoji}</span>{label}</span>
+            ))}
           </div>
-        </div>
+        </Card>
       )}
 
-      {activeWorkout && (
-        <WorkoutLogger
-          workout={activeWorkout}
-          onClose={handleWorkoutClose}
-          onOpenCoach={onOpenCoach}
-        />
-      )}
+      <BottomSheet
+        open={!!sheet}
+        title={sheet && (
+          <>
+            {isToday(sheetDate) && 'Today · '}{format(sheetDate, 'EEEE d MMM')}
+            <PhaseLabel phase={phaseFor(sheet.dateStr)} />
+          </>
+        )}
+        onClose={() => setSheet(null)}
+      >
+        {sheet?.editing ? (
+          <DayEditor
+            day={dayFor(sheet.dateStr)}
+            defaultCalories={profile.calorieTarget?.max || 2300}
+            onSave={(day) => { setDay(sheet.dateStr, day); setSheet(null); }}
+            onCancel={() => setSheet(view === 'day' ? null : { dateStr: sheet.dateStr })}
+          />
+        ) : sheet && details(sheet.dateStr)}
+      </BottomSheet>
+
+      {activeWorkout && <WorkoutLogger workout={activeWorkout} onClose={() => setActiveWorkout(null)} onOpenCoach={onOpenCoach} />}
     </div>
   );
 }
