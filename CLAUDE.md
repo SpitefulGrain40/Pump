@@ -132,6 +132,7 @@ public/
 | Coach bubble | z-40 | App.jsx |
 | Coach modal | z-[60] | App.jsx |
 | Doc prompt editor | z-[60] | Doc.jsx |
+| Schedule day sheet | z-[60] | Schedule.jsx (must be above the nav, or it hides Edit) |
 | WorkoutLogger | z-[70] | WorkoutLogger.jsx |
 | Coach bubble (in workout) | z-[75] | WorkoutLogger.jsx |
 | Coach modal (over workout) | z-[80] | WorkoutLogger.jsx |
