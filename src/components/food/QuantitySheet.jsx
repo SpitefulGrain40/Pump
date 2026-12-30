@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { CheckIcon, XIcon, SpinnerGapIcon } from '@phosphor-icons/react';
+import { FIELD, PANEL, PANEL_CLOSE, SQUARE, SQUARE_MAIN } from './loggerStyles';
 import { scaleFood, parseQuantityWord, round1 } from '../../utils/foodLibrary';
 
 // onEstimateQuantity(description) => Promise<number> — optional AI fallback for
@@ -38,63 +39,64 @@ export default function QuantitySheet({ food, initialQuantity, onConfirm, onCanc
     }
   };
 
+  const macros = [
+    ['kcal', scaled.calories, 'text-warning'], ['Protein', `${scaled.protein}g`, 'text-clay'],
+    ['Carbs', `${scaled.carbs}g`, 'text-text'], ['Fat', `${scaled.fat}g`, 'text-text'],
+  ];
+
   return (
-    <div className="bg-bg rounded-lg p-3 space-y-3">
+    <div className={PANEL}>
       <div className="flex items-center gap-2">
-        <span className="text-sm font-medium flex-1 truncate" title={food.name}>{food.name}</span>
-        <span className="text-[10px] uppercase tracking-wide text-text-muted">{food.source}</span>
-        <button onClick={onCancel} className="text-text-muted hover:text-danger"><XIcon size={14} /></button>
+        <span className="flex-1 truncate text-[14.5px] font-medium text-text-strong" title={food.name}>{food.name}</span>
+        <button type="button" onClick={onCancel} aria-label="Cancel" className={PANEL_CLOSE}><XIcon size={18} /></button>
       </div>
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-2.5">
         <input
-          type="text" inputMode="decimal" value={qty} autoFocus
+          type="text" inputMode="decimal" value={qty} autoFocus aria-label="Amount"
           placeholder="e.g. 100, half, 3/4"
           onChange={(e) => setQty(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && confirm()}
           enterKeyHint="done"
-          className="w-28 bg-surface border border-border-strong rounded px-2 py-1.5 text-sm focus:outline-none focus:border-accent"
+          className={`${FIELD} bg-bg! w-32`}
         />
-        <span className="text-sm text-text-muted flex-1">{unitLabel}</span>
-        <button onClick={confirm} disabled={quantity <= 0}
-          className="w-8 h-8 flex items-center justify-center rounded-lg bg-accent text-bg disabled:opacity-40 shrink-0">
-          <CheckIcon size={14} />
-        </button>
+        <span className="flex-1 text-sm text-text-muted">{unitLabel}</span>
+        <button type="button" onClick={confirm} disabled={quantity <= 0} aria-label="Add this amount" className={SQUARE_MAIN}><CheckIcon size={20} /></button>
       </div>
 
       {onEstimateQuantity && !describing && (
-        <button onClick={() => setDescribing(true)} className="text-xs text-text-muted hover:text-accent underline">
+        <button type="button" onClick={() => setDescribing(true)} className="min-h-11 text-[13px] text-accent">
           Not sure? Describe the portion instead
         </button>
       )}
 
       {describing && (
-        <div className="space-y-1.5">
+        <div className="mt-2.5">
           <div className="flex gap-2">
             <input
-              type="text"
-              placeholder="e.g. a big handful, about a third of the packet"
+              type="text" aria-label="Describe the portion"
+              placeholder="A big handful, a third of the pack"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               onKeyDown={(e) => { if (e.key === 'Enter' && description.trim()) runGuess(); }}
               enterKeyHint="send"
               autoFocus
               disabled={guessing}
-              className="flex-1 bg-surface border border-border-strong rounded px-2 py-1.5 text-sm focus:outline-none focus:border-accent disabled:opacity-50"
+              className={`${FIELD} bg-bg! flex-1`}
             />
-            <button onClick={runGuess} disabled={!description.trim() || guessing}
-              className="w-8 h-8 flex items-center justify-center rounded-lg bg-accent text-bg disabled:opacity-40 shrink-0">
-              {guessing ? <SpinnerGapIcon size={14} className="animate-spin" /> : <CheckIcon size={14} />}
+            <button type="button" onClick={runGuess} disabled={!description.trim() || guessing} aria-label="Estimate the amount"
+              className={`${SQUARE} bg-bg border border-border-strong text-accent`}>
+              {guessing ? <SpinnerGapIcon size={18} className="animate-spin" /> : <CheckIcon size={18} />}
             </button>
           </div>
-          {guessError && <div className="text-xs text-danger">{guessError}</div>}
+          {guessError && <p role="alert" className="mt-1.5 text-[13px] text-danger">{guessError}</p>}
         </div>
       )}
 
-      <div className="grid grid-cols-4 gap-2 text-center text-xs">
-        {[['kcal', scaled.calories], ['P', `${scaled.protein}g`], ['C', `${scaled.carbs}g`], ['F', `${scaled.fat}g`]].map(([k, v]) => (
-          <div key={k} className="bg-surface rounded py-1.5">
-            <div className="text-text-muted">{k}</div>
-            <div className="font-medium tabular-nums">{v}</div>
+      <div className="mt-3 grid grid-cols-4 gap-1.5 text-center">
+        {macros.map(([label, value, color]) => (
+          <div key={label} className="bg-bg rounded-[10px] py-2">
+            <div className={`font-serif text-base leading-snug ${color}`}>{value}</div>
+            <div className="text-[11.5px] text-text-muted">{label}</div>
           </div>
         ))}
       </div>

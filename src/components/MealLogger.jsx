@@ -1,5 +1,5 @@
 import { latestModel, textFromContent } from '../utils/models';
-import { useState, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { XIcon, CameraIcon, ImageIcon, SpinnerGapIcon, CheckIcon, TrashIcon, BookmarkSimpleIcon } from '@phosphor-icons/react';
 import { useNutritionLogs } from '../hooks/useNutritionLogs';
 import { useSettings } from '../hooks/useSettings';
@@ -11,6 +11,39 @@ import { detectBarcodeFromDataUrl } from '../utils/barcodeScan';
 import { lookupBarcode } from '../utils/openFoodFacts';
 import FoodSuggestions from './food/FoodSuggestions';
 import QuantitySheet from './food/QuantitySheet';
+import { FIELD, PANEL, PANEL_CLOSE, SQUARE, SQUARE_MAIN } from './food/loggerStyles';
+import { hideToast, showToast } from '../utils/toast';
+import BottomSheet from './ui/BottomSheet';
+import Button from './ui/Button';
+
+const ITEM_GRID = 'grid grid-cols-[1fr_52px_52px_72px]';
+
+// "180g · Carbs 0g · Fat 4g". AI estimates have no amount.
+function itemDetail({ quantity, unit, carbs, fat }) {
+  const amount = quantity && (unit === 'g' || unit === 'ml' ? `${quantity}${unit}` : `${quantity} ${unit}`);
+  return [amount, `Carbs ${carbs ?? '–'}g`, `Fat ${fat ?? '–'}g`].filter(Boolean).join(' · ');
+}
+
+// A number that can be typed over. Kept only if it was actually changed.
+function NumberField({ label, value, color, onChange }) {
+  const [text, setText] = useState(null);
+  const finish = () => {
+    if (text !== null) onChange(round1(parseFloat(text) || 0));
+    setText(null);
+  };
+  return (
+    <input
+      type="number"
+      inputMode="decimal"
+      aria-label={label}
+      value={text ?? value}
+      onChange={(e) => setText(e.target.value)}
+      onBlur={finish}
+      onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+      className={`w-full h-11 px-0.5 rounded-[9px] border border-transparent bg-transparent text-right font-serif text-[15px] ${color} focus:outline-none focus:border-accent focus:bg-bg`}
+    />
+  );
+}
 
 export default function MealLogger({ onClose }) {
   const { logMeal } = useNutritionLogs();
@@ -25,12 +58,14 @@ export default function MealLogger({ onClose }) {
   const [draft, setDraft] = useState('');
   const [estimating, setEstimating] = useState(false);
   const [error, setError] = useState(null);
-  const [editField, setEditField] = useState(null); // { index, field }
-  const [editValue, setEditValue] = useState('');
   const [quantityFood, setQuantityFood] = useState(null); // { food, initialQuantity } | null
   const [namingMeal, setNamingMeal] = useState(false);
   const [mealName, setMealName] = useState('');
   const [savedFlash, setSavedFlash] = useState(null); // item index that just got saved
+  const undoToast = useRef(null);
+
+  // An Undo for this meal makes no sense once the logger has closed
+  useEffect(() => () => hideToast(undoToast.current), []);
 
   const totals = items.reduce(
     (acc, item) => ({
@@ -120,21 +155,13 @@ export default function MealLogger({ onClose }) {
     if (e.key === 'Enter') { e.preventDefault(); handleEstimate(); }
   };
 
-  const handleRemove = (index) => setItems(items.filter((_, i) => i !== index));
-
-  const startEdit = (index, field) => {
-    setEditField({ index, field });
-    setEditValue(String(items[index][field]));
+  const handleRemove = (index) => {
+    const item = items[index];
+    setItems((prev) => prev.filter((_, i) => i !== index));
+    undoToast.current = showToast('Item removed', { onUndo: () => setItems((prev) => prev.toSpliced(index, 0, item)) });
   };
 
-  const commitEdit = () => {
-    if (!editField) return;
-    const val = parseInt(editValue) || 0;
-    setItems((prev) => prev.map((item, i) =>
-      i === editField.index ? { ...item, [editField.field]: val } : item
-    ));
-    setEditField(null);
-  };
+  const editItem = (index, changes) => setItems((prev) => prev.map((item, i) => (i === index ? { ...item, ...changes } : item)));
 
   const saveItemToLibrary = (item, index) => {
     // The item's macros are for its logged quantity → store as a per-that-amount base food.
@@ -244,242 +271,157 @@ export default function MealLogger({ onClose }) {
     onClose();
   };
 
-  return (
-    <div className="fixed inset-0 bg-scrim flex items-end sm:items-center justify-center z-[60]">
-      <div className="bg-surface rounded-t-2xl sm:rounded-2xl w-full max-w-md max-h-[85vh] sm:max-h-[90vh] flex flex-col">
+  const openPicker = (camera) => {
+    if (camera) fileInputRef.current.setAttribute('capture', 'environment');
+    else fileInputRef.current.removeAttribute('capture');
+    fileInputRef.current.click();
+  };
 
-        <div className="flex items-center justify-between p-4 border-b border-border shrink-0">
-          <h2>Log Meal</h2>
-          <button onClick={onClose} className="text-text-muted hover:text-text"><XIcon size={24} /></button>
-        </div>
-
-        <div className="flex-1 overflow-y-auto p-4 space-y-3">
-          {/* Description input row */}
-          <div className="flex gap-2">
-            <input
-              ref={draftInputRef}
-              type="text"
-              placeholder="e.g. 320g roast beef, 2 eggs..."
-              value={draft}
-              onChange={(e) => setDraft(e.target.value)}
-              onKeyDown={handleDraftKey}
-              enterKeyHint="send"
-              disabled={estimating}
-              className="flex-1 bg-bg border border-border-strong rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:border-accent disabled:opacity-50"
-            />
-            <button
-              onClick={() => { fileInputRef.current.setAttribute('capture', 'environment'); fileInputRef.current?.click(); }}
-              disabled={estimating}
-              className="w-10 h-10 flex items-center justify-center rounded-lg bg-surface-light text-text-muted hover:text-text disabled:opacity-40 shrink-0"
-              title="Photo — barcode, label, or plate"
-            >
-              <CameraIcon size={16} />
-            </button>
-            <button
-              onClick={() => { fileInputRef.current.removeAttribute('capture'); fileInputRef.current?.click(); }}
-              disabled={estimating}
-              className="w-10 h-10 flex items-center justify-center rounded-lg bg-surface-light text-text-muted hover:text-text disabled:opacity-40 shrink-0"
-              title="Choose from gallery"
-            >
-              <ImageIcon size={16} />
-            </button>
-            <button
-              onClick={handleEstimate}
-              disabled={!draft.trim() || estimating}
-              className="w-10 h-10 flex items-center justify-center rounded-lg bg-accent text-bg disabled:opacity-40 shrink-0"
-            >
-              {estimating
-                ? <SpinnerGapIcon size={16} className="animate-spin" />
-                : <CheckIcon size={16} />}
-            </button>
-          </div>
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept="image/*"
-            onChange={handlePhotoCapture}
-            className="hidden"
-          />
-
-          {/* Quantity sheet (base-unit entry) OR live suggestions */}
-          {quantityFood ? (
-            <QuantitySheet
-              food={quantityFood.food}
-              initialQuantity={quantityFood.initialQuantity}
-              onConfirm={(item) => { if (quantityFood.food.id) touch(quantityFood.food.id); addScaledItem(item); }}
-              onCancel={() => setQuantityFood(null)}
-              onEstimateQuantity={isConfigured() ? (description) => estimatePortionQuantity(quantityFood.food, description) : undefined}
-            />
-          ) : (
-            <FoodSuggestions results={suggestions} onPickFood={pickFood} onPickMeal={pickMeal} />
-          )}
-
-          {/* Pending photo items — awaiting portion note + AI call */}
-          {pendingItems.length > 0 && (
-            <div className="space-y-2">
-              {pendingItems.map((item, i) => (
-                <div key={i} className="bg-bg rounded-lg p-3 space-y-2">
-                  <div className="flex items-center gap-2">
-                    <CameraIcon size={13} className="text-text-muted shrink-0" />
-                    <span className="text-xs text-text-muted flex-1">How much did you have? (optional)</span>
-                    <button onClick={() => dismissPending(i)} className="text-text-muted hover:text-danger">
-                      <XIcon size={14} />
-                    </button>
-                  </div>
-                  <div className="flex gap-2">
-                    <input
-                      type="text"
-                      placeholder="e.g. half a pack, a big bowl, 120g"
-                      value={item.note}
-                      onChange={(e) => updatePendingNote(i, e.target.value)}
-                      onKeyDown={(e) => { if (e.key === 'Enter') confirmPortion(i); }}
-                      enterKeyHint="send"
-                      autoFocus={i === 0}
-                      disabled={confirmingIndex === i}
-                      className="flex-1 bg-surface border border-border-strong rounded px-2 py-1.5 text-sm focus:outline-none focus:border-accent disabled:opacity-50"
-                    />
-                    <button
-                      onClick={() => confirmPortion(i)}
-                      disabled={confirmingIndex === i}
-                      className="w-8 h-8 flex items-center justify-center rounded-lg bg-accent text-bg disabled:opacity-40 shrink-0"
-                    >
-                      {confirmingIndex === i
-                        ? <SpinnerGapIcon size={14} className="animate-spin" />
-                        : <CheckIcon size={14} />}
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-
-          {error && (
-            <div className="bg-danger/20 text-text-strong text-sm p-3 rounded-lg">{error}</div>
-          )}
-
-          {/* Confirmed items */}
-          {items.length > 0 && (
-            <div className="space-y-1">
-              <div className="grid grid-cols-12 gap-1 text-xs text-text-muted px-2 pb-1">
-                <div className="col-span-5">Item</div>
-                <div className="col-span-2 text-right">kcal</div>
-                <div className="col-span-3 text-right">protein</div>
-                <div className="col-span-2" />
-              </div>
-              {items.map((item, index) => (
-                <div key={index} className="bg-bg rounded-lg px-2 py-2 space-y-1">
-                  <div className="grid grid-cols-12 gap-1 items-center">
-                    <span className="col-span-5 text-sm truncate" title={item.name}>{item.name}</span>
-
-                    {editField?.index === index && editField?.field === 'calories' ? (
-                      <input
-                        autoFocus
-                        type="number"
-                        value={editValue}
-                        onChange={(e) => setEditValue(e.target.value)}
-                        onBlur={commitEdit}
-                        onKeyDown={(e) => e.key === 'Enter' && commitEdit()}
-                        className="col-span-2 bg-surface border border-accent rounded px-1 py-0.5 text-sm text-right w-full focus:outline-none"
-                      />
-                    ) : (
-                      <button
-                        onClick={() => startEdit(index, 'calories')}
-                        className="col-span-2 text-sm text-right hover:text-accent tabular-nums"
-                      >
-                        {item.calories}
-                      </button>
-                    )}
-
-                    {editField?.index === index && editField?.field === 'protein' ? (
-                      <input
-                        autoFocus
-                        type="number"
-                        value={editValue}
-                        onChange={(e) => setEditValue(e.target.value)}
-                        onBlur={commitEdit}
-                        onKeyDown={(e) => e.key === 'Enter' && commitEdit()}
-                        className="col-span-3 bg-surface border border-accent rounded px-1 py-0.5 text-sm text-right w-full focus:outline-none"
-                      />
-                    ) : (
-                      <button
-                        onClick={() => startEdit(index, 'protein')}
-                        className="col-span-3 text-sm text-right hover:text-accent tabular-nums"
-                      >
-                        {item.protein}g
-                      </button>
-                    )}
-
-                    <div className="col-span-2 flex justify-end gap-1">
-                      <button
-                        onClick={() => saveItemToLibrary(item, index)}
-                        className={savedFlash === index ? 'text-success' : 'text-text-muted hover:text-accent'}
-                        title="Save to my foods"
-                      >
-                        {savedFlash === index ? <CheckIcon size={14} /> : <BookmarkSimpleIcon size={14} />}
-                      </button>
-                      <button onClick={() => handleRemove(index)} className="text-text-muted hover:text-danger">
-                        <TrashIcon size={14} />
-                      </button>
-                    </div>
-                  </div>
-                  <div className="text-[11px] text-text-muted flex gap-3 pl-1">
-                    <span>C {item.carbs ?? '–'}g</span>
-                    <span>F {item.fat ?? '–'}g</span>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-
-        {/* Footer */}
-        <div className="shrink-0 bg-surface border-t border-border p-4 space-y-3">
-          <div className="flex justify-between text-sm">
-            <span className="text-text-muted">Total</span>
-            <span>
-              <span className="font-medium">{Math.round(totals.calories)}</span> kcal ·{' '}
-              <span className="font-medium">{Math.round(totals.protein)}</span>g P ·{' '}
-              {Math.round(totals.carbs)}g C · {Math.round(totals.fat)}g F
+  const photoButton = `${SQUARE} bg-surface border border-border text-text-muted`;
+  const footer = (
+    <>
+      {items.length > 0 && (
+        <div className="mb-3 text-[13px] text-text-muted">
+          <div className="flex items-baseline justify-between gap-3">
+            <span>Total</span>
+            <span className="whitespace-nowrap">
+              <span className="font-serif text-[17px] text-warning">{Math.round(totals.calories)}</span> kcal ·{' '}
+              <span className="font-serif text-[17px] text-clay">{Math.round(totals.protein)}</span>g protein
             </span>
           </div>
+          <p className="text-right text-xs">Carbs {Math.round(totals.carbs)}g · Fat {Math.round(totals.fat)}g</p>
+        </div>
+      )}
 
-          {namingMeal && (
+      {namingMeal && (
+        <div className="flex gap-2 mb-3">
+          <input
+            type="text"
+            aria-label="Meal name"
+            placeholder="e.g. My usual breakfast"
+            value={mealName}
+            onChange={(e) => setMealName(e.target.value)}
+            onKeyDown={(e) => e.key === 'Enter' && doSaveMeal()}
+            enterKeyHint="done"
+            autoFocus
+            className={`${FIELD} flex-1`}
+          />
+          <Button variant="secondary" onClick={doSaveMeal} disabled={!mealName.trim()}>Save</Button>
+        </div>
+      )}
+
+      <div className="flex gap-2.5">
+        <Button variant="secondary" onClick={() => setNamingMeal((v) => !v)} disabled={items.length === 0} title="Save these items as a reusable meal">
+          Save meal
+        </Button>
+        <Button className="flex-1" onClick={handleSubmit} disabled={items.length === 0}>Log meal</Button>
+      </div>
+    </>
+  );
+
+  return (
+    <BottomSheet title="Log a meal" onClose={onClose} closeOnOutsideTap={items.length === 0} footer={footer}>
+      <div className="space-y-2.5">
+        <div className="flex gap-1.5">
+          <input
+            ref={draftInputRef}
+            type="text"
+            aria-label="Food"
+            placeholder="320g roast beef, 2 eggs…"
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            onKeyDown={handleDraftKey}
+            enterKeyHint="send"
+            disabled={estimating}
+            className={`${FIELD} flex-1`}
+          />
+          <button type="button" onClick={() => openPicker(true)} disabled={estimating} aria-label="Photo of a barcode, label or plate" className={photoButton}>
+            <CameraIcon size={20} />
+          </button>
+          <button type="button" onClick={() => openPicker(false)} disabled={estimating} aria-label="Choose from gallery" className={photoButton}>
+            <ImageIcon size={20} />
+          </button>
+          <button type="button" onClick={handleEstimate} disabled={!draft.trim() || estimating} aria-label="Add" className={SQUARE_MAIN}>
+            {estimating ? <SpinnerGapIcon size={20} className="animate-spin" /> : <CheckIcon size={20} />}
+          </button>
+        </div>
+        <input ref={fileInputRef} type="file" accept="image/*" onChange={handlePhotoCapture} className="hidden" />
+
+        {/* Amount sheet, or live suggestions */}
+        {quantityFood ? (
+          <QuantitySheet
+            food={quantityFood.food}
+            initialQuantity={quantityFood.initialQuantity}
+            onConfirm={(item) => { if (quantityFood.food.id) touch(quantityFood.food.id); addScaledItem(item); }}
+            onCancel={() => setQuantityFood(null)}
+            onEstimateQuantity={isConfigured() ? (description) => estimatePortionQuantity(quantityFood.food, description) : undefined}
+          />
+        ) : (
+          <FoodSuggestions results={suggestions} library={foods} onPickFood={pickFood} onPickMeal={pickMeal} />
+        )}
+
+        {/* Photos waiting for an optional amount before they are read */}
+        {pendingItems.map((item, i) => (
+          <div key={i} className={PANEL}>
+            <div className="flex items-center gap-2.5">
+              <CameraIcon size={18} className="shrink-0 text-accent" />
+              <span className="flex-1 text-sm">How much did you have? <span className="text-text-muted">(optional)</span></span>
+              <button type="button" onClick={() => dismissPending(i)} aria-label="Remove photo" className={PANEL_CLOSE}><XIcon size={18} /></button>
+            </div>
             <div className="flex gap-2">
               <input
                 type="text"
-                placeholder="Name this meal (e.g. My usual breakfast)"
-                value={mealName}
-                onChange={(e) => setMealName(e.target.value)}
-                onKeyDown={(e) => e.key === 'Enter' && doSaveMeal()}
-                enterKeyHint="done"
-                autoFocus
-                className="flex-1 bg-bg border border-border-strong rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-accent"
+                aria-label="Amount"
+                placeholder="Half a pack, a big bowl, 120g"
+                value={item.note}
+                onChange={(e) => updatePendingNote(i, e.target.value)}
+                onKeyDown={(e) => { if (e.key === 'Enter') confirmPortion(i); }}
+                enterKeyHint="send"
+                autoFocus={i === 0}
+                disabled={confirmingIndex === i}
+                className={`${FIELD} bg-bg! flex-1`}
               />
-              <button onClick={doSaveMeal} disabled={!mealName.trim()}
-                className="px-3 rounded-lg bg-accent text-bg text-sm disabled:opacity-40">Save</button>
+              <button type="button" onClick={() => confirmPortion(i)} disabled={confirmingIndex === i} aria-label="Read the photo" className={SQUARE_MAIN}>
+                {confirmingIndex === i ? <SpinnerGapIcon size={20} className="animate-spin" /> : <CheckIcon size={20} />}
+              </button>
             </div>
-          )}
-
-          <div className="flex gap-2">
-            <button
-              onClick={() => setNamingMeal((v) => !v)}
-              disabled={items.length === 0}
-              className="px-3 py-3 rounded-lg text-sm bg-surface-light text-text-muted hover:text-text disabled:opacity-40"
-              title="Save these items as a reusable meal"
-            >
-              Save meal
-            </button>
-            <button
-              onClick={handleSubmit}
-              disabled={items.length === 0}
-              className="flex-1 py-3 rounded-lg font-semibold bg-accent text-bg disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              Log Meal
-            </button>
           </div>
-        </div>
+        ))}
+
+        {error && <div role="alert" className="bg-danger/20 text-text-strong text-sm p-3 rounded-xl">{error}</div>}
+
+        {items.length > 0 && (
+          <div className="pt-2">
+            <div className={`${ITEM_GRID} pb-1.5 text-xs text-text-muted`}>
+              <span>Item</span><span className="text-right">kcal</span><span className="text-right">Protein</span>
+            </div>
+            {items.map((item, index) => (
+              <div key={index} className={`${ITEM_GRID} items-center min-h-14 border-t border-border`}>
+                <span className="min-w-0">
+                  <span className="block text-sm truncate" title={item.name}>{item.name}</span>
+                  <span className="block text-xs text-text-muted truncate">{itemDetail(item)}</span>
+                </span>
+                <NumberField label={`${item.name}, calories`} value={item.calories} color="text-warning" onChange={(calories) => editItem(index, { calories })} />
+                <NumberField label={`${item.name}, protein`} value={item.protein} color="text-clay" onChange={(protein) => editItem(index, { protein })} />
+                <span className="flex justify-end">
+                  <button
+                    type="button"
+                    onClick={() => saveItemToLibrary(item, index)}
+                    aria-label="Save to my foods"
+                    className={`w-9 h-11 flex items-center justify-center ${savedFlash === index ? 'text-success' : 'text-text-muted'}`}
+                  >
+                    {savedFlash === index ? <CheckIcon size={18} /> : <BookmarkSimpleIcon size={18} />}
+                  </button>
+                  <button type="button" onClick={() => handleRemove(index)} aria-label={`Remove ${item.name}`} className="w-9 h-11 -mr-2 flex items-center justify-center text-text-muted">
+                    <TrashIcon size={18} />
+                  </button>
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
-    </div>
+    </BottomSheet>
   );
 }
 

@@ -3,7 +3,7 @@ import { XIcon } from '@phosphor-icons/react';
 
 const FOCUSABLE = 'a[href],button:not(:disabled),input:not(:disabled),select:not(:disabled),textarea:not(:disabled),[tabindex="0"]';
 
-export default function BottomSheet({ open = true, title, label, onClose, footer, autoFocus = true, children, className }) {
+export default function BottomSheet({ open = true, title, label, onClose, footer, autoFocus = true, closeOnOutsideTap = true, children, className }) {
   const panel = useRef(null);
   const titleId = useId();
 
@@ -40,7 +40,7 @@ export default function BottomSheet({ open = true, title, label, onClose, footer
 
   return (
     <div className={['satis-sheet', className].filter(Boolean).join(' ')}>
-      <div className="satis-sheet__scrim" onClick={onClose} />
+      <div className="satis-sheet__scrim" onClick={closeOnOutsideTap ? onClose : undefined} />
       <div
         ref={panel}
         className="satis-sheet__panel"

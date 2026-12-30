@@ -1,208 +1,100 @@
 import { useState } from 'react';
-import { FlameIcon, BowlFoodIcon, CaretLeftIcon, CaretRightIcon, TrashIcon, PlusIcon } from '@phosphor-icons/react';
+import { CaretLeftIcon, CaretRightIcon, PlusIcon } from '@phosphor-icons/react';
+import { format, addDays, isToday } from 'date-fns';
 import { useNutritionLogs } from '../hooks/useNutritionLogs';
 import { useUserProfile } from '../hooks/useUserProfile';
 import { useWorkoutSchedule } from '../hooks/useWorkoutLogs';
-import { format, addDays, subDays, isToday } from 'date-fns';
+import { resolveDaySchedule } from '../utils/schedule';
 import MealLogger from './MealLogger';
 import CalorieBalance from './garmin/CalorieBalance';
-import { round1 } from '../utils/foodLibrary';
+import MealCard from './food/MealCard';
+import Button from './ui/Button';
+import Card from './ui/Card';
+import CountUp from './ui/CountUp';
+import EmptyState from './ui/EmptyState';
+import ProgressBar from './ui/ProgressBar';
+import ScreenHeader from './ui/ScreenHeader';
+
+const number = (n) => Math.round(n).toLocaleString('en-GB');
+
+function Total({ label, color, value, target, metric, unit = '', left }) {
+  const difference = target - value;
+  const remaining = difference >= 0 ? `${number(difference)}${unit} ${left}` : `${number(-difference)}${unit} over`;
+  return (
+    <div>
+      <div className="flex items-baseline justify-between mb-2">
+        <span className={`text-[10px] font-bold uppercase tracking-[1.5px] ${color === 'honey' ? 'text-warning' : 'text-clay'}`}>{label}</span>
+        <span className="text-[13px] text-text-muted">
+          <span className="font-serif text-[17px] text-text-strong"><CountUp value={Math.round(value)} /></span> / {number(target)}{unit} · {remaining}
+        </span>
+      </div>
+      <ProgressBar label={label} color={color} value={value} target={target} metric={metric} />
+    </div>
+  );
+}
 
 export default function Nutrition() {
   const { getMealsForDate, getDailyTotals, getWeeklyAverage, removeMeal } = useNutritionLogs();
   const { profile, getCalorieTarget, getProteinTarget } = useUserProfile();
   const { schedule } = useWorkoutSchedule();
-  const [selectedDate, setSelectedDate] = useState(new Date());
+  const [date, setDate] = useState(() => new Date());
   const [showMealLogger, setShowMealLogger] = useState(false);
 
-  const defaultCalorieTarget = getCalorieTarget() || 2300;
-  const defaultProteinTarget = getProteinTarget() || 180;
-  const weeklyAvg = getWeeklyAverage();
+  const today = isToday(date);
+  // The day's own targets, worked out the same way as on Home
+  const day = resolveDaySchedule(profile, schedule, format(date, 'yyyy-MM-dd'));
+  const calorieTarget = day?.calories || getCalorieTarget() || 2300;
+  const proteinTarget = day?.protein || getProteinTarget() || 180;
 
-  // Get the day's scheduled targets, fall back to profile defaults
-  const dateStr = format(selectedDate, 'yyyy-MM-dd');
-  const daySchedule = schedule[dateStr];
-  const calorieTarget = daySchedule?.calories || defaultCalorieTarget;
-  const proteinTarget = daySchedule?.protein || defaultProteinTarget;
-
-  const dayMeals = getMealsForDate(selectedDate);
-  const dayTotals = getDailyTotals(selectedDate);
-
-  const handlePrevDay = () => setSelectedDate(d => subDays(d, 1));
-  const handleNextDay = () => setSelectedDate(d => addDays(d, 1));
-  const handleToday = () => setSelectedDate(new Date());
-
-  const getCalorieColor = (calories) => {
-    // Use day-specific target for color calculation
-    const targetMax = daySchedule?.calories || profile.calorieTarget?.max || calorieTarget;
-    const targetMin = daySchedule?.calories ? targetMax - 200 : profile.calorieTarget?.min;
-
-    if (!targetMin) return 'text-text';
-    if (calories < targetMin) return 'text-info';
-    if (calories <= targetMax) return 'text-success';
-    return 'text-danger';
-  };
-
-  const getProteinColor = (protein) => {
-    // Use day-specific target for color calculation
-    const targetMin = daySchedule?.protein || profile.proteinTarget?.min;
-    if (!targetMin) return 'text-text';
-    if (protein >= targetMin) return 'text-success';
-    if (protein >= targetMin * 0.8) return 'text-warning';
-    return 'text-text-muted';
-  };
+  const meals = getMealsForDate(date);
+  const totals = getDailyTotals(date);
+  const average = getWeeklyAverage();
+  const arrow = 'w-11 h-11 flex items-center justify-center text-text-muted';
 
   return (
-    <div className="p-4 space-y-4">
-      {/* Header */}
-      <div className="flex items-center justify-between">
+    <div className="px-5 pt-4 pb-20">
+      <ScreenHeader
+        title="Nutrition"
+        subtitle="Your day, meal by meal"
+        action={<Button className="rounded-full!" onClick={() => setShowMealLogger(true)}><PlusIcon size={16} />Log meal</Button>}
+      />
+
+      <div className="flex items-center justify-between my-2 -mx-3">
+        <button type="button" onClick={() => setDate((d) => addDays(d, -1))} aria-label="Previous day" className={arrow}><CaretLeftIcon size={18} /></button>
+        <button type="button" onClick={() => setDate(new Date())} title="Back to today" className="min-h-11 px-3 flex items-baseline gap-2 self-center content-center flex-wrap justify-center">
+          <span className="text-sm font-semibold text-text-strong">{today ? 'Today' : format(date, 'EEEE')}</span>
+          <span className="text-xs text-text-muted">{format(date, today ? 'EEE d MMM' : 'd MMM yyyy')}</span>
+        </button>
+        <button type="button" onClick={() => setDate((d) => addDays(d, 1))} aria-label="Next day" className={arrow}><CaretRightIcon size={18} /></button>
+      </div>
+
+      {/* Keyed by day, so a goal reached on another day doesn't look newly reached */}
+      <Card key={date.toDateString()} className="space-y-4">
         <div>
-          <h1 className="text-xl">Nutrition</h1>
-          <p className="text-sm text-text-muted">Track your meals</p>
+          <Total label="Calories" color="honey" metric="ceiling" value={totals.calories} target={calorieTarget} left="left" />
+          <CalorieBalance date={date} eaten={totals.calories} />
         </div>
-        <button
-          onClick={() => setShowMealLogger(true)}
-          className="flex items-center gap-2 bg-accent text-bg px-4 py-2 rounded-lg font-medium"
-        >
-          <PlusIcon size={18} />
-          Log Meal
-        </button>
-      </div>
-
-      {/* Date Navigation */}
-      <div className="flex items-center justify-between bg-surface rounded-xl p-3">
-        <button onClick={handlePrevDay} className="p-2">
-          <CaretLeftIcon size={20} />
-        </button>
-        <button onClick={handleToday} className="text-center">
-          <div className="font-medium">
-            {isToday(selectedDate) ? 'Today' : format(selectedDate, 'EEEE')}
-          </div>
-          <div className="text-sm text-text-muted">{format(selectedDate, 'MMM d, yyyy')}</div>
-        </button>
-        <button onClick={handleNextDay} className="p-2">
-          <CaretRightIcon size={20} />
-        </button>
-      </div>
-
-      {/* Daily Summary */}
-      <div className="grid grid-cols-2 gap-3">
-        <div className="bg-surface rounded-xl p-4">
-          <div className="flex items-center gap-2 mb-2">
-            <FlameIcon size={18} className="text-warning" />
-            <span className="text-sm text-text-muted">Calories</span>
-          </div>
-          <div className={`text-2xl font-serif ${getCalorieColor(dayTotals.calories)}`}>
-            {dayTotals.calories}
-          </div>
-          <div className="text-xs text-text-muted">/ {calorieTarget} kcal</div>
-          <div className="w-full bg-border rounded-full h-1.5 mt-2">
-            <div
-              className={`h-1.5 rounded-full transition-all ${
-                dayTotals.calories > calorieTarget ? 'bg-danger' : 'bg-warning'
-              }`}
-              style={{ width: `${Math.min((dayTotals.calories / calorieTarget) * 100, 100)}%` }}
-            />
-          </div>
-          <CalorieBalance date={selectedDate} eaten={dayTotals.calories} />
-        </div>
-
-        <div className="bg-surface rounded-xl p-4">
-          <div className="flex items-center gap-2 mb-2">
-            <BowlFoodIcon size={18} className="text-clay" />
-            <span className="text-sm text-text-muted">Protein</span>
-          </div>
-          <div className={`text-2xl font-serif ${getProteinColor(dayTotals.protein)}`}>
-            {dayTotals.protein}g
-          </div>
-          <div className="text-xs text-text-muted">/ {proteinTarget}g</div>
-          <div className="w-full bg-border rounded-full h-1.5 mt-2">
-            <div
-              className="bg-clay h-1.5 rounded-full transition-all"
-              style={{ width: `${Math.min((dayTotals.protein / proteinTarget) * 100, 100)}%` }}
-            />
-          </div>
-        </div>
-      </div>
-
-      {/* Weekly Average */}
-      {weeklyAvg.daysTracked > 0 && (
-        <div className="bg-surface rounded-xl p-4">
-          <h3 className="text-sm mb-2">7-Day Average</h3>
-          <div className="flex justify-between text-sm">
-            <div>
-              <span className="text-text-muted">Calories: </span>
-              <span className={getCalorieColor(weeklyAvg.calories)}>{weeklyAvg.calories}</span>
-            </div>
-            <div>
-              <span className="text-text-muted">Protein: </span>
-              <span className={getProteinColor(weeklyAvg.protein)}>{weeklyAvg.protein}g</span>
-            </div>
-            <div className="text-text-muted">
-              {weeklyAvg.daysTracked} days tracked
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Meals List */}
-      <div className="bg-surface rounded-xl p-4">
-        <h3 className="mb-3">
-          {isToday(selectedDate) ? "Today's" : format(selectedDate, 'MMM d')} Meals
-        </h3>
-        {dayMeals.length > 0 ? (
-          <div className="space-y-2">
-            {dayMeals.map((meal) => (
-              <div key={meal.id} className="bg-bg rounded-lg p-3">
-                <div className="flex items-start justify-between">
-                  <div className="flex-1 min-w-0">
-                    <div className="text-xs text-text-muted mb-1">
-                      {format(new Date(meal.timestamp), 'h:mm a')}
-                    </div>
-                    <div className="space-y-1">
-                      {meal.items?.map((item, i) => (
-                        <div key={i} className="flex justify-between text-sm">
-                          <span className="truncate mr-2">{item.name}</span>
-                          <span className="text-text-muted whitespace-nowrap">
-                            {item.calories} · {item.protein}g
-                          </span>
-                        </div>
-                      ))}
-                    </div>
-                    <div className="flex justify-between mt-2 pt-2 border-t border-border text-sm font-medium">
-                      <span>Total</span>
-                      <span>
-                        {round1(meal.totals?.calories)} kcal · {round1(meal.totals?.protein)}g protein
-                      </span>
-                    </div>
-                  </div>
-                  <button
-                    onClick={() => removeMeal(meal.id)}
-                    className="p-2 text-text-muted hover:text-danger ml-2"
-                  >
-                    <TrashIcon size={16} />
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
-        ) : (
-          <div className="text-center py-8 text-text-muted">
-            <FlameIcon size={32} className="mx-auto mb-2 opacity-50" />
-            <p className="text-sm">No meals logged</p>
-            {isToday(selectedDate) && (
-              <button
-                onClick={() => setShowMealLogger(true)}
-                className="mt-3 text-accent text-sm font-medium"
-              >
-                Log your first meal
-              </button>
-            )}
+        <Total label="Protein" color="clay" metric="floor" unit="g" value={totals.protein} target={proteinTarget} left="to go" />
+        {average.daysTracked > 0 && (
+          <div className="pt-3 border-t border-border flex justify-between gap-3 text-[11.5px] text-text-muted">
+            <span>7-day avg · <span className="text-text">{number(average.calories)}</span> kcal · <span className="text-text">{average.protein}</span>g protein</span>
+            <span className="whitespace-nowrap">{average.daysTracked} day{average.daysTracked === 1 ? '' : 's'} tracked</span>
           </div>
         )}
-      </div>
+      </Card>
 
-      {/* Meal Logger Modal */}
+      <div className="flex items-center justify-between mt-5 mb-3">
+        <h2 className="satis-eyebrow font-sans">{today ? "Today's" : format(date, 'd MMM')} meals</h2>
+        {meals.length > 0 && <span className="text-xs text-text-muted">{meals.length} logged</span>}
+      </div>
+      {meals.length > 0 ? (
+        <div className="space-y-3">
+          {meals.map((meal) => <MealCard key={meal.id} meal={meal} onDelete={() => removeMeal(meal.id)} />)}
+        </div>
+      ) : (
+        <EmptyState title="No meals logged">{today && 'Tap “Log meal” to add your first.'}</EmptyState>
+      )}
+
       {showMealLogger && <MealLogger onClose={() => setShowMealLogger(false)} />}
     </div>
   );

@@ -9,7 +9,11 @@ const set = (value) => {
   listeners.forEach((listener) => listener());
 };
 
-export const showToast = (message, { onUndo } = {}) => set({ id: ++nextId, message, onUndo });
+// Returns an id for hideToast.
+export const showToast = (message, { onUndo } = {}) => {
+  set({ id: ++nextId, message, onUndo });
+  return nextId;
+};
 
 export const hideToast = (id) => {
   if (current?.id === id) set(null);
