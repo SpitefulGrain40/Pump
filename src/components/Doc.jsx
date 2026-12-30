@@ -1,9 +1,14 @@
 import { latestModel, isUsableSummary } from '../utils/models';
 import { useState, useRef, useEffect, useCallback } from 'react';
-import { PaperPlaneTiltIcon, SpinnerGapIcon, BrainIcon, WarningCircleIcon, XIcon, GearIcon, SignOutIcon } from '@phosphor-icons/react';
+import { format } from 'date-fns';
+import { SpinnerGapIcon, BrainIcon, WarningCircleIcon, GearIcon, SignOutIcon } from '@phosphor-icons/react';
 import { useLocalStorage } from '../hooks/useLocalStorage';
 import { useSettings } from '../hooks/useSettings';
 import { sendToAnthropic, sendToCLI } from '../services/ai/providers';
+import BottomSheet from './ui/BottomSheet';
+import Button from './ui/Button';
+import ChatBubble from './ui/ChatBubble';
+import ChatInput from './ui/ChatInput';
 
 // Doc dispatcher — respects provider but pins model to Sonnet (Doc is therapy
 // work; previously hardcoded to Opus 4.5 which was killing the bill).
@@ -21,9 +26,12 @@ async function sendDocMessage(aiSettings, messages, systemPrompt) {
   }
   return sendToAnthropic(aiSettings.anthropicKey, model, messages, systemPrompt);
 }
-import { format } from 'date-fns';
 
 const INACTIVITY_MS = 30 * 60 * 1000;
+
+const STARTERS = ["I've had a stressful day", "I can't switch off tonight", "Something's been on my mind"];
+
+const createMessage = (role, content) => ({ role, content, timestamp: Date.now() });
 
 const DEFAULT_SYSTEM_PROMPT = `You are Doc, a warm and empathetic AI therapy companion. You provide a safe, non-judgmental space for reflection, emotional support, and personal insight.
 
@@ -61,7 +69,6 @@ export default function Doc() {
 
   const { aiSettings } = useSettings();
   const messagesEndRef = useRef(null);
-  const inputRef = useRef(null);
   const inactivityTimer = useRef(null);
   const sessionMessageCount = useRef(0);
 
@@ -212,14 +219,13 @@ ${transcript}`;
 
     resetInactivityTimer();
 
-    const userMessage = { role: 'user', content: messageText.trim(), timestamp: Date.now() };
+    const userMessage = createMessage('user', messageText.trim());
     const updatedMessages = [...messages, userMessage];
     setMessages(updatedMessages);
     setInput('');
     setError(null);
     setIsLoading(true);
     setSessionStarted(true);
-    if (inputRef.current) inputRef.current.style.height = 'auto';
 
     try {
       const contextualPrompt = buildContextualSystemPrompt();
@@ -230,7 +236,7 @@ ${transcript}`;
 
       const response = await sendDocMessage(aiSettings, chatMessages, contextualPrompt);
 
-      const assistantMessage = { role: 'assistant', content: response.content, timestamp: Date.now() };
+      const assistantMessage = createMessage('assistant', response.content);
       setMessages([...updatedMessages, assistantMessage]);
     } catch (err) {
       setError(err.message || 'Failed to connect to Doc');
@@ -239,94 +245,80 @@ ${transcript}`;
     }
   };
 
-  const formatMessage = (content) => {
-    return content.split('\n').map((line, i) => (
-      <div key={i}>{line || <br />}</div>
-    ));
-  };
-
   const hasActiveSession = messages.filter(m => !m.isClosing).length > 0;
 
   return (
     <div data-theme="doc" className="flex flex-col h-full bg-bg text-text">
-      {/* Header */}
-      <div className="p-4 border-b border-border">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <BrainIcon size={20} className="text-accent" />
-            <h1 className="text-lg">Doc</h1>
+      <header className="px-5 py-3.5 border-b border-border">
+        <div className="flex items-center gap-2">
+          <span className="w-[38px] h-[38px] shrink-0 mr-1 rounded-[11px] bg-accent-dim text-text flex items-center justify-center"><BrainIcon size={20} /></span>
+          <div className="flex-1 min-w-0">
+            <h1 className="text-lg leading-tight">Doc</h1>
+            <p className="text-[11.5px] text-text-muted">{isEndingSession ? 'Saving session…' : 'Your private space for reflection'}</p>
           </div>
-          <div className="flex items-center gap-1">
-            {hasActiveSession && (
-              <button
-                onClick={() => triggerEndSession('manual')}
-                disabled={isEndingSession}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-surface text-text-muted hover:text-text disabled:opacity-50"
-                title="End session and save"
-              >
-                {isEndingSession ? <SpinnerGapIcon size={14} className="animate-spin" /> : <SignOutIcon size={14} />}
-                End session
-              </button>
-            )}
+          {hasActiveSession && (
             <button
-              onClick={() => { setPromptDraft(systemPrompt); setShowPromptEditor(true); }}
-              className="p-2 rounded-lg text-text-muted hover:text-text"
-              title="Edit therapist persona"
+              type="button"
+              onClick={() => triggerEndSession('manual')}
+              disabled={isEndingSession}
+              title="End session and save"
+              className="min-h-9 shrink-0 flex items-center gap-1 px-2.5 rounded-full border border-border bg-surface-light text-[11.5px] font-semibold disabled:opacity-50"
             >
-              <GearIcon size={18} />
+              {isEndingSession ? <SpinnerGapIcon size={14} className="animate-spin" /> : <SignOutIcon size={14} />}
+              End session
             </button>
-          </div>
+          )}
+          <button
+            type="button"
+            onClick={() => { setPromptDraft(systemPrompt); setShowPromptEditor(true); }}
+            aria-label="Edit therapist persona"
+            className="w-11 h-11 -ml-2 -mr-3 shrink-0 flex items-center justify-center text-text-muted"
+          >
+            <GearIcon size={18} />
+          </button>
         </div>
-        <p className="text-xs text-text-muted mt-1">
-          {isEndingSession ? 'Saving session…' : 'Your private space for reflection'}
-        </p>
         {(longTermSummary || recentSessions.length > 0) && (
-          <div className="mt-1 flex items-center gap-1.5">
-            <div className="w-1.5 h-1.5 rounded-full bg-accent" />
-            <span className="text-xs text-text-muted">
-              {recentSessions.length} previous session{recentSessions.length !== 1 ? 's' : ''} in memory
-            </span>
+          <div className="mt-2 flex items-center gap-1.5 text-[11.5px] text-text-muted">
+            <span className="w-1.5 h-1.5 rounded-full bg-accent" />
+            {recentSessions.length} previous session{recentSessions.length !== 1 ? 's' : ''} in memory
           </div>
         )}
-      </div>
+      </header>
 
-      {/* Messages */}
-      <div className="flex-1 overflow-y-auto p-4 space-y-4">
+      <div className="flex-1 overflow-y-auto px-5 py-4 flex flex-col gap-3">
         {messages.length === 0 && !isLoading && (
-          <div className="text-center text-text-muted py-12">
-            <BrainIcon size={40} className="mx-auto mb-3 opacity-30" />
-            <p className="text-sm font-medium text-text">This is your space.</p>
-            <p className="text-sm mt-1 opacity-70">Say whatever is on your mind.</p>
+          <div className="my-auto text-center font-serif">
+            <BrainIcon size={40} className="mx-auto mb-3.5 text-accent opacity-40" />
+            <h2 className="text-xl mb-2">This is your space.</h2>
+            <p className="max-w-[250px] mx-auto mb-5 text-sm leading-relaxed text-text-muted">
+              Say whatever is on your mind. There's no agenda here — start wherever feels right.
+            </p>
+            <div className="max-w-[280px] mx-auto space-y-2">
+              {STARTERS.map((line) => (
+                <button
+                  key={line}
+                  type="button"
+                  onClick={() => handleSend(line)}
+                  className="block w-full min-h-11 px-4 py-2.5 bg-surface-light border border-border rounded-[13px] text-[13.5px] text-left"
+                >
+                  {line}
+                </button>
+              ))}
+            </div>
           </div>
         )}
 
         {messages.map((msg, i) => (
-          <div key={i} className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
-            <div className={`max-w-[85%] rounded-2xl px-4 py-3 text-sm ${
-              msg.role === 'user'
-                ? 'bg-accent text-bg rounded-br-sm'
-                : msg.isClosing
-                  ? 'bg-surface/50 text-text-muted rounded-bl-sm italic'
-                  : 'bg-surface rounded-bl-sm'
-            }`}>
-              <div className="whitespace-pre-wrap leading-relaxed">
-                {formatMessage(msg.content)}
-              </div>
-            </div>
-          </div>
+          <ChatBubble key={i} from={msg.role} state={msg.isClosing ? 'closing' : undefined}>
+            <div className="whitespace-pre-wrap">{msg.content}</div>
+          </ChatBubble>
         ))}
 
-        {isLoading && (
-          <div className="flex justify-start">
-            <div className="bg-surface rounded-2xl rounded-bl-sm px-4 py-3">
-              <SpinnerGapIcon size={18} className="animate-spin text-accent" />
-            </div>
-          </div>
-        )}
+        {isLoading && <ChatBubble state="typing">Doc is reflecting…</ChatBubble>}
 
         {error && (
-          <div className="flex items-center gap-2 bg-danger/20 text-text-strong p-3 rounded-lg text-sm">
-            <WarningCircleIcon size={18} />
+          <div role="alert" className="flex items-center gap-2 bg-danger/20 text-text-strong p-3 rounded-xl text-sm">
+            <WarningCircleIcon size={18} className="shrink-0" />
             {error}
           </div>
         )}
@@ -334,80 +326,37 @@ ${transcript}`;
         <div ref={messagesEndRef} />
       </div>
 
-      {/* Input */}
-      <div className="p-4 border-t border-border">
-        <div className="flex gap-2 items-end">
-          <textarea
-            ref={inputRef}
-            value={input}
-            onChange={(e) => {
-              setInput(e.target.value);
-              e.target.style.height = 'auto';
-              e.target.style.height = Math.min(e.target.scrollHeight, 150) + 'px';
-            }}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' && !e.shiftKey) {
-                e.preventDefault();
-                handleSend();
-              }
-            }}
-            placeholder="What's on your mind?"
-            className="flex-1 bg-surface border border-border-strong rounded-xl px-4 py-3 focus:outline-none focus:border-accent resize-none overflow-hidden text-sm"
-            disabled={isLoading || isEndingSession}
-            rows={1}
-            style={{ minHeight: '48px', maxHeight: '150px' }}
-          />
-          <button
-            onClick={() => handleSend()}
-            disabled={!input.trim() || isLoading || isEndingSession}
-            className="bg-accent text-bg p-3 rounded-xl disabled:opacity-50 shrink-0"
-          >
-            <PaperPlaneTiltIcon size={20} />
-          </button>
-        </div>
+      <div className="px-4 py-3 border-t border-border">
+        <ChatInput
+          value={input}
+          onChange={setInput}
+          onSend={() => handleSend()}
+          placeholder="What's on your mind?"
+          disabled={isLoading || isEndingSession}
+        />
       </div>
 
-      {/* System prompt editor */}
-      {showPromptEditor && (
-        <div className="fixed inset-0 z-[60] bg-scrim" onClick={() => setShowPromptEditor(false)}>
-          <div
-            className="absolute bottom-0 left-0 right-0 bg-surface rounded-t-2xl flex flex-col"
-            style={{ maxHeight: '85dvh' }}
-            onClick={e => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between p-4 pb-2 shrink-0">
-              <h2>Therapist Persona</h2>
-              <button onClick={() => setShowPromptEditor(false)} className="p-1 text-text-muted">
-                <XIcon size={20} />
-              </button>
-            </div>
-            <p className="text-xs text-text-muted px-4 pb-3 shrink-0">
-              This defines how Doc approaches conversations. Changes take effect from the next message.
-            </p>
-            <div className="mx-4 overflow-hidden" style={{ height: '40dvh' }}>
-              <textarea
-                value={promptDraft}
-                onChange={e => setPromptDraft(e.target.value)}
-                className="w-full h-full bg-bg border border-border-strong rounded-xl p-3 text-sm resize-none focus:outline-none focus:border-accent font-mono overflow-y-auto"
-              />
-            </div>
-            <div className="flex gap-2 p-4 shrink-0 border-t border-border">
-              <button
-                onClick={() => { setPromptDraft(DEFAULT_SYSTEM_PROMPT); }}
-                className="flex-1 py-2 rounded-xl bg-bg text-text-muted text-sm border border-border"
-              >
-                Reset to default
-              </button>
-              <button
-                onClick={() => { setSystemPrompt(promptDraft); setShowPromptEditor(false); }}
-                className="flex-1 py-2 rounded-xl bg-accent text-bg text-sm font-medium"
-              >
-                Save
-              </button>
-            </div>
+      <BottomSheet
+        open={showPromptEditor}
+        title="Therapist persona"
+        onClose={() => setShowPromptEditor(false)}
+        footer={(
+          <div className="flex gap-2">
+            <Button variant="secondary" className="flex-1" onClick={() => setPromptDraft(DEFAULT_SYSTEM_PROMPT)}>Reset to default</Button>
+            <Button className="flex-1" onClick={() => { setSystemPrompt(promptDraft); setShowPromptEditor(false); }}>Save</Button>
           </div>
-        </div>
-      )}
+        )}
+      >
+        <p className="text-xs text-text-muted mb-3">
+          This defines how Doc approaches conversations. Changes take effect from the next message.
+        </p>
+        <textarea
+          value={promptDraft}
+          onChange={e => setPromptDraft(e.target.value)}
+          aria-label="Therapist persona"
+          className="block w-full h-[40dvh] bg-bg border border-border-strong rounded-xl p-3 text-sm resize-none focus:outline-none focus:border-accent font-mono"
+        />
+      </BottomSheet>
     </div>
   );
 }
