@@ -50,7 +50,7 @@ export default function Settings() {
   const { aiSettings } = useSettings();
   return (
     <div className="px-5 pt-4 pb-20 space-y-3">
-      <ScreenHeader title="Settings" />
+      <ScreenHeader title="Settings" subtitle="Your profile, connections and data" />
       <Section icon={UserIcon} title="Profile" description="Your body, goal and targets"><ProfileSettings /></Section>
       <Section icon={BellIcon} title="Food reminders" description="A nudge to log your meals"><ReminderSettings /></Section>
       <Section icon={PulseIcon} title="Garmin" description="Calories burned and workouts from your watch"><GarminSettings /></Section>

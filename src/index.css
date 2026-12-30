@@ -178,3 +178,10 @@ input[type="number"] {
 .animate-slide-up {
   animation: slide-up 0.25s ease-out forwards;
 }
+
+/* While a sheet is open, messages show at the top so they don't cover its totals
+   and buttons. */
+body:has(.satis-sheet) .satis-toasthost {
+  top: max(16px, env(safe-area-inset-top));
+  bottom: auto;
+}

@@ -433,7 +433,9 @@ export default function WorkoutLogger({ workout, onClose, onOpenCoach }) {
             <button
               type="button"
               onClick={() => setCurrentExercise(Math.min(exercises.length - 1, currentExercise + 1))}
-              className="flex-[2] min-h-11 flex items-center justify-center gap-1.5 bg-accent-dim rounded-xl text-[13.5px] font-semibold text-text-strong"
+              className={`flex-[2] min-h-11 flex items-center justify-center gap-1.5 rounded-xl text-[13.5px] font-semibold transition-colors ${
+                completedSets === totalSets ? 'bg-accent text-on-success' : 'bg-accent-dim text-text-strong'
+              }`}
             >
               Next<ArrowRightIcon size={15} />
             </button>

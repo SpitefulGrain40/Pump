@@ -20,7 +20,7 @@ export default function ToastHost() {
   };
 
   return (
-    <div className="fixed inset-x-4 bottom-26 z-[90] flex justify-center pointer-events-none">
+    <div className="satis-toasthost fixed inset-x-4 bottom-26 z-[90] flex justify-center pointer-events-none">
       <Toast key={toast.id} className="pointer-events-auto" onAction={toast.onUndo && undo}>{toast.message}</Toast>
     </div>
   );

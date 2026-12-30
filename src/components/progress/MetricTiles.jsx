@@ -30,7 +30,7 @@ function Tile({ metric, label, unit, series, intent, open, onToggle }) {
         <span className="w-2 h-2 rounded-full" style={{ background: METRIC_COLORS[metric] }} />{label}
       </span>
       <span className="flex items-baseline justify-between gap-1.5 mt-1.5 whitespace-nowrap">
-        <span className="font-serif text-[19px] text-text-strong">{value != null ? `${value.toFixed(1)}${unit}` : '--'}</span>
+        <span className="font-serif text-[19px] text-text-strong">{value != null ? `${value.toFixed(1)}${unit}` : '—'}</span>
         {moved && (
           <span className={`text-xs font-semibold ${changeColor(metric, intent, change.delta)}`}>
             <span aria-hidden>{change.delta > 0 ? '↑' : '↓'} </span>

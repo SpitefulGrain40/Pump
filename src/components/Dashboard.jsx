@@ -7,6 +7,7 @@ import { useWorkoutSchedule, useWorkoutLogs, useWorkoutTemplates } from '../hook
 import { useWeightHistory } from '../hooks/useWeightHistory';
 import { useMeasurementHistory } from '../hooks/useMeasurementHistory';
 import { useWater } from '../hooks/useWater';
+import { useCheckin } from '../hooks/useCheckin';
 import { useBackup } from '../hooks/useSettings';
 import { sessionTypeFor } from '../utils/workoutSession';
 import { resolveDaySchedule } from '../utils/schedule';
@@ -24,14 +25,10 @@ import EmptyState from './ui/EmptyState';
 import IntakePanel from './ui/IntakePanel';
 import ScreenHeader from './ui/ScreenHeader';
 
-function BackupReminder() {
-  const { exportData, needsBackupReminder } = useBackup();
-  const [dismissed, setDismissed] = useState(false);
-  if (dismissed || !needsBackupReminder()) return null;
-
+function BackupReminder({ exportData, onClose }) {
   const backUp = () => {
     exportData();
-    setDismissed(true);
+    onClose();
   };
 
   return (
@@ -41,7 +38,7 @@ function BackupReminder() {
       actions={(
         <>
           <Button size="sm" className="flex-1" onClick={backUp}>Back up</Button>
-          <Button size="sm" variant="secondary" onClick={() => setDismissed(true)}>Later</Button>
+          <Button size="sm" variant="secondary" onClick={onClose}>Later</Button>
         </>
       )}
     >
@@ -60,6 +57,9 @@ export default function Dashboard({ onNavigate, onOpenCoach }) {
   const { entries: weightHistory } = useWeightHistory();
   const { entries: measurementHistory } = useMeasurementHistory();
   const water = useWater(format(new Date(), 'yyyy-MM-dd'));
+  const { exportData, needsBackupReminder } = useBackup();
+  const { active: checkinActive } = useCheckin();
+  const [backupDismissed, setBackupDismissed] = useState(false);
   const [showMealLogger, setShowMealLogger] = useState(false);
   const [activeWorkout, setActiveWorkout] = useState(null);
 
@@ -88,8 +88,10 @@ export default function Dashboard({ onNavigate, onOpenCoach }) {
     <div className="px-5 pt-4 pb-20 space-y-3.5">
       <ScreenHeader title={profile.name ? `Hey, ${profile.name.split(' ')[0]}` : 'Satis'} subtitle={dateText} />
 
-      <BackupReminder />
-      <CheckinCard onOpenCoach={onOpenCoach} />
+      {/* One notice at a time, so today stays near the top. A check-in under way comes first. */}
+      {!checkinActive && !backupDismissed && needsBackupReminder()
+        ? <BackupReminder exportData={exportData} onClose={() => setBackupDismissed(true)} />
+        : <CheckinCard onOpenCoach={onOpenCoach} />}
       <GoalCard profile={profile} data={{ weightHistory, measurementHistory, prs: getAllPRs() }} />
 
       <IntakePanel
@@ -108,15 +110,15 @@ export default function Dashboard({ onNavigate, onOpenCoach }) {
           <button
             type="button"
             onClick={() => setShowMealLogger(true)}
-            className="w-full min-h-11 flex items-center justify-center gap-2 border border-dashed border-border-strong rounded-xl text-[13px] font-semibold text-accent"
+            className="mt-2 w-full min-h-11 flex items-center justify-center gap-2 border border-dashed border-border-strong rounded-xl text-[13px] font-semibold text-accent"
           >
             <PlusIcon size={16} />Log a meal
           </button>
         </div>
       </IntakePanel>
 
-      {/* Garmin burn against food eaten (only with a Garmin key) */}
-      <TodayEnergyCard eaten={totals.calories} eatTarget={calorieTarget} />
+      {/* Only with a Garmin key */}
+      <TodayEnergyCard />
 
       <TrainingToday
         day={today}

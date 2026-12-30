@@ -302,7 +302,7 @@ export default function MealLogger({ onClose }) {
           <div className="flex items-baseline justify-between gap-3">
             <span>{share === 1 ? 'Total' : 'Your share'}</span>
             <span className="whitespace-nowrap">
-              <span className="font-serif text-[17px] text-warning">{Math.round(totals.calories)}</span> kcal ·{' '}
+              <span className="font-serif text-[17px] text-warning">{Math.round(totals.calories).toLocaleString('en-GB')}</span> kcal ·{' '}
               <span className="font-serif text-[17px] text-clay">{Math.round(totals.protein)}</span>g protein
             </span>
           </div>

@@ -172,7 +172,7 @@ export default function Drivers({ workoutHits, scheduled, proteinHits, proteinMi
     { id: 'workouts', label: 'Workouts', color: 'sage', ...score(workouts) },
     { id: 'protein', label: 'Protein', color: 'clay', ...score(protein) },
     { id: 'calories', label: calorieLabel, color: 'honey', ...score(calories) },
-    { id: 'volume', label: 'Volume', color: 'sage', text: change == null ? '--' : signed(change), sub: change == null ? null : 'vs 30 days' },
+    { id: 'volume', label: 'Volume', color: 'sage', text: change == null ? '—' : signed(change), sub: change == null ? null : 'vs 30 days' },
   ];
 
   const detail = {

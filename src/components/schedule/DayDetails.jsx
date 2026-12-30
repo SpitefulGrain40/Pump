@@ -38,7 +38,7 @@ function Plan({ template, done, onEdit }) {
       {template.intervals && (
         <div>
           <div className="satis-eyebrow mb-1">Intervals</div>
-          <p>{template.intervals.rounds}×: {template.intervals.work} / {template.intervals.rest}</p>
+          <p>{template.intervals.rounds} × {template.intervals.work}, then {template.intervals.rest}</p>
           {template.burnTarget && <p className="text-warning">Target: {template.burnTarget}</p>}
         </div>
       )}
@@ -126,19 +126,19 @@ export default function DayDetails({ day, completed = {}, getTemplate, onToggle,
       {empty && (
         <div className="py-6 text-center text-text-muted">
           <p className="font-serif text-[15px]">No activities planned</p>
-          <p className="text-[13px] mt-1">Tap Edit to add a workout</p>
+          <p className="text-[13px] mt-1">Tap Edit day to add a workout</p>
         </div>
       )}
       {(day.calories || day.notes) && (
         <div className="flex gap-3">
           {day.calories && (
-            <Fact label="Calories"><div className="font-serif text-xl leading-tight text-warning">{Number(day.calories).toLocaleString('en-GB')}</div></Fact>
+            <Fact label="Calorie target" className={day.notes ? '' : 'flex-1'}><div className="font-serif text-xl leading-tight text-warning">{Number(day.calories).toLocaleString('en-GB')}</div></Fact>
           )}
           {day.notes && <Fact label="Note" className="flex-1"><p className="text-[13px] leading-normal">{day.notes}</p></Fact>}
         </div>
       )}
       <div className="flex gap-2.5">
-        <Button variant="secondary" className="flex-1" onClick={onEdit}><PencilSimpleLineIcon size={16} />Edit</Button>
+        <Button variant="secondary" className="flex-1" onClick={onEdit}><PencilSimpleLineIcon size={16} />Edit day</Button>
         {onClear && <Button variant="destructive" onClick={onClear}><TrashIcon size={16} />Clear day</Button>}
       </div>
     </div>

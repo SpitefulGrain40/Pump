@@ -4,7 +4,7 @@ import { useGarmin } from '../../hooks/useGarmin';
 import { todayOutlook } from '../../utils/energy';
 import Card from '../ui/Card';
 
-const kcal = (n) => (n == null ? '—' : Math.round(n).toLocaleString());
+const kcal = (n) => (n == null ? '—' : Math.round(n).toLocaleString('en-GB'));
 
 function Figure({ label, value, note }) {
   return (
@@ -16,21 +16,21 @@ function Figure({ label, value, note }) {
   );
 }
 
-export default function TodayEnergyCard({ eaten, eatTarget }) {
+// Food eaten and calories left are on the calories ring, so they aren't repeated here.
+export default function TodayEnergyCard() {
   const { hasKey, data, error, isLoading, refresh } = useGarmin();
   if (!hasKey) return null;
 
   const todayStr = format(new Date(), 'yyyy-MM-dd');
   const days = data?.days ?? [];
   const outlook = todayOutlook(days.find((d) => d.date === todayStr), days, todayStr);
-  const left = eatTarget - eaten;
 
   return (
     <Card>
       <div className="flex items-center justify-between mb-3">
         <div className="flex items-center gap-2">
           <PulseIcon size={20} className="text-accent" />
-          <span className="text-sm font-medium text-text-strong">Today's energy</span>
+          <span className="text-sm font-medium text-text-strong">Burned today</span>
         </div>
         <button onClick={refresh} disabled={isLoading} className="w-10 h-10 -m-2 flex items-center justify-center text-text-muted" aria-label="Refresh Garmin data">
           <ArrowsClockwiseIcon size={16} className={isLoading ? 'animate-spin' : ''} />
@@ -39,13 +39,11 @@ export default function TodayEnergyCard({ eaten, eatTarget }) {
 
       <div className="grid grid-cols-2 gap-3">
         <Figure
-          label="Burned so far"
+          label="So far"
           value={kcal(outlook?.burned)}
           note={outlook?.asOf ? `as of ${format(parseISO(outlook.asOf), 'HH:mm')}` : null}
         />
-        <Figure label="Likely by midnight" value={kcal(outlook?.likely)} />
-        <Figure label="Eaten" value={kcal(eaten)} />
-        <Figure label={left < 0 ? 'Over target by' : 'Left to eat'} value={kcal(Math.abs(left))} note={`target ${kcal(eatTarget)}`} />
+        <Figure label="Likely by midnight" value={kcal(outlook?.likely)} note={outlook?.likely != null ? 'estimate' : null} />
       </div>
 
       {!outlook && !error && <p className="text-xs text-text-muted mt-3">No Garmin data for today yet. Sync your watch, then refresh.</p>}
