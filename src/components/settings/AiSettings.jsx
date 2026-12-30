@@ -3,6 +3,7 @@ import { ArrowSquareOutIcon, EyeIcon, EyeSlashIcon, SpinnerGapIcon } from '@phos
 import { useSettings } from '../../hooks/useSettings';
 import { testConnection } from '../../services/ai';
 import { CLAUDE_MODELS, OPENROUTER_MODELS, upgradeModelId } from '../../utils/models';
+import { explainError } from '../../utils/aiErrors';
 import Button from '../ui/Button';
 import Input from '../ui/Input';
 import { LINK, Option, Select } from './parts';
@@ -79,7 +80,7 @@ export default function AiSettings() {
       </Button>
       {result && (
         <p role="status" className={`text-[13px] ${result.success ? 'text-success' : 'text-danger'}`}>
-          {result.success ? `Connected in ${(result.latency / 1000).toFixed(1)} seconds.` : `Couldn't connect: ${result.error}`}
+          {result.success ? `Connected in ${(result.latency / 1000).toFixed(1)} seconds.` : `${explainError(result, "That didn't work. Check your key and model, then try again.").text}`}
         </p>
       )}
     </div>

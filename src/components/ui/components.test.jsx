@@ -2,7 +2,7 @@ import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { BottomSheet, CountUp, IntakeRing, ProgressBar } from './index';
+import { BottomSheet, CountUp, ErrorNotice, IntakeRing, ProgressBar } from './index';
 import { useCoversPage } from './usePop';
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
@@ -105,5 +105,16 @@ describe('BottomSheet', () => {
     render(sheet(false));
     expect(document.activeElement).toBe(opener);
     opener.remove();
+  });
+});
+
+describe('ErrorNotice', () => {
+  it('announces the problem and offers one button', () => {
+    const retry = renderToStaticMarkup(<ErrorNotice error={{ text: "Can't connect", action: 'retry' }} onRetry={() => {}} />);
+    expect(retry).toContain('role="alert"');
+    expect(retry).toContain('Try again');
+    const key = renderToStaticMarkup(<ErrorNotice error={{ text: 'No key', action: 'add-key' }} />);
+    expect(key).toContain('Add key');
+    expect(key).not.toContain('Try again');
   });
 });

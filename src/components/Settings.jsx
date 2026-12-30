@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { UserIcon, RobotIcon, DatabaseIcon, InfoIcon, CaretDownIcon, PulseIcon, BellIcon } from '@phosphor-icons/react';
 import { useSettings } from '../hooks/useSettings';
 import AiSettings from './settings/AiSettings';
@@ -11,11 +11,18 @@ import ScreenHeader from './ui/ScreenHeader';
 
 const PROVIDER_NAMES = { cli: 'CLI (local development)', openrouter: 'OpenRouter', anthropic: 'Anthropic' };
 
-function Section({ icon: Icon, title, description, children }) {
-  const [open, setOpen] = useState(false);
+// startOpen: sent here to change something in this section
+function Section({ icon: Icon, title, description, startOpen = false, children }) {
+  const [open, setOpen] = useState(startOpen);
+  const button = useRef(null);
+  useEffect(() => {
+    if (!startOpen) return;
+    button.current.focus({ preventScroll: true });
+    button.current.scrollIntoView({ block: 'start' });
+  }, [startOpen]);
   return (
     <div className="bg-surface-light border border-border rounded-2xl">
-      <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="w-full p-4 flex items-center gap-3 text-left">
+      <button ref={button} type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="w-full p-4 flex items-center gap-3 text-left">
         <span className="w-[38px] h-[38px] shrink-0 rounded-[11px] bg-surface text-accent flex items-center justify-center"><Icon size={20} /></span>
         <span className="flex-1 min-w-0">
           <span className="block text-[14.5px] font-medium text-text-strong">{title}</span>
@@ -46,7 +53,7 @@ function About() {
   );
 }
 
-export default function Settings() {
+export default function Settings({ openSection }) {
   const { aiSettings } = useSettings();
   return (
     <div className="px-5 pt-4 pb-20 space-y-3">
@@ -54,7 +61,7 @@ export default function Settings() {
       <Section icon={UserIcon} title="Profile" description="Your body, goal and targets"><ProfileSettings /></Section>
       <Section icon={BellIcon} title="Food reminders" description="A nudge to log your meals"><ReminderSettings /></Section>
       <Section icon={PulseIcon} title="Garmin" description="Calories burned and workouts from your watch"><GarminSettings /></Section>
-      <Section icon={RobotIcon} title="AI provider" description={PROVIDER_NAMES[aiSettings.provider] ?? PROVIDER_NAMES.anthropic}><AiSettings /></Section>
+      <Section icon={RobotIcon} title="AI provider" description={PROVIDER_NAMES[aiSettings.provider] ?? PROVIDER_NAMES.anthropic} startOpen={openSection === 'ai'}><AiSettings /></Section>
       <Section icon={DatabaseIcon} title="Data" description="Back up, restore or clear"><DataSettings /></Section>
       <Section icon={InfoIcon} title="About" description="Version and food data credits"><About /></Section>
     </div>

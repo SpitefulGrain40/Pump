@@ -1,3 +1,4 @@
+import { httpError } from '../../utils/aiErrors';
 import { latestOpenRouterModel, upgradeModelId, textFromContent } from '../../utils/models.js';
 const OPENROUTER_URL = 'https://openrouter.ai/api/v1/chat/completions';
 const ANTHROPIC_URL = 'https://api.anthropic.com/v1/messages';
@@ -136,12 +137,14 @@ export async function sendToOpenRouter(apiKey, model, messages, systemPrompt) {
   if (!response.ok) {
     const error = await response.json().catch(() => ({}));
     const message = error.error?.message || error.message || JSON.stringify(error) || `OpenRouter error: ${response.status}`;
-    throw new Error(message);
+    throw httpError(message, response.status);
   }
 
   const data = await response.json();
   return {
     content: data.choices?.[0]?.message?.content || '',
+    // Same words as Anthropic, so a cut-off reply is never saved as memory
+    stopReason: { length: 'max_tokens', content_filter: 'refusal' }[data.choices?.[0]?.finish_reason],
     usage: {
       input: data.usage?.prompt_tokens || 0,
       output: data.usage?.completion_tokens || 0,
@@ -219,7 +222,7 @@ export async function sendToAnthropic(apiKey, model, messages, systemPrompt, opt
 
     if (!response.ok) {
       const error = await response.json().catch(() => ({}));
-      throw new Error(error.error?.message || `Anthropic error: ${response.status}`);
+      throw httpError(error.error?.message || `Anthropic error: ${response.status}`, response.status);
     }
 
     const data = await response.json();
@@ -315,6 +318,6 @@ export async function testConnection(settings) {
     const latency = Date.now() - start;
     return { success: true, latency, response: response.content };
   } catch (error) {
-    return { success: false, error: error.message };
+    return { success: false, message: error.message, status: error.status };
   }
 }

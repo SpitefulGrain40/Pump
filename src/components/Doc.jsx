@@ -1,30 +1,32 @@
-import { latestModel, isUsableSummary } from '../utils/models';
+import { explainError, needsKey } from '../utils/aiErrors';
+import { latestModel, latestOpenRouterModel, isUsableSummary } from '../utils/models';
 import { useState, useRef, useEffect, useCallback } from 'react';
 import { format } from 'date-fns';
-import { SpinnerGapIcon, BrainIcon, WarningCircleIcon, GearIcon, SignOutIcon } from '@phosphor-icons/react';
+import { SpinnerGapIcon, BrainIcon, GearIcon, SignOutIcon } from '@phosphor-icons/react';
 import { useLocalStorage } from '../hooks/useLocalStorage';
 import { useSettings } from '../hooks/useSettings';
-import { sendToAnthropic, sendToCLI } from '../services/ai/providers';
+import { sendToAnthropic, sendToCLI, sendToOpenRouter } from '../services/ai/providers';
 import BottomSheet from './ui/BottomSheet';
 import Button from './ui/Button';
 import ChatBubble from './ui/ChatBubble';
 import ChatInput from './ui/ChatInput';
+import ErrorNotice from './ui/ErrorNotice';
+
+// Typed before leaving to add a key. Never saved: Doc's words stay private.
+let unsentMessage = '';
 
 // Doc dispatcher — respects provider but pins model to Sonnet (Doc is therapy
 // work; previously hardcoded to Opus 4.5 which was killing the bill).
 // CLI mode routes through claude.exe (user's OAuth subscription, zero token cost).
-// Anthropic and OpenRouter modes both go direct to Anthropic with the user's key
-// because Doc requires Anthropic-quality outputs and shouldn't run on a free
-// OpenRouter model.
+// Otherwise it goes direct to Anthropic with the user's key, or through OpenRouter
+// to the same model when that is the only key they have.
 async function sendDocMessage(aiSettings, messages, systemPrompt) {
   const model = latestModel('sonnet');
   if (aiSettings.provider === 'cli') {
     return sendToCLI(model, messages, systemPrompt);
   }
-  if (!aiSettings.anthropicKey) {
-    throw new Error('Doc requires an Anthropic API key, or switch provider to CLI in Settings.');
-  }
-  return sendToAnthropic(aiSettings.anthropicKey, model, messages, systemPrompt);
+  if (aiSettings.anthropicKey) return sendToAnthropic(aiSettings.anthropicKey, model, messages, systemPrompt);
+  return sendToOpenRouter(aiSettings.openrouterKey, latestOpenRouterModel('sonnet'), messages, systemPrompt);
 }
 
 const INACTIVITY_MS = 30 * 60 * 1000;
@@ -54,7 +56,7 @@ Begin each new session by briefly acknowledging any themes from previous session
 
 export default function Doc() {
   const [messages, setMessages] = useLocalStorage('pump-doc-chat', []);
-  const [input, setInput] = useState('');
+  const [input, setInput] = useState(unsentMessage);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState(null);
   const [showPromptEditor, setShowPromptEditor] = useState(false);
@@ -74,7 +76,7 @@ export default function Doc() {
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages]);
+  }, [messages, error]);
 
   // Mark session as started when first message sent
   useEffect(() => {
@@ -95,8 +97,10 @@ export default function Doc() {
     return () => { if (inactivityTimer.current) clearTimeout(inactivityTimer.current); };
   }, [resetInactivityTimer]);
 
-  // For UI gating only — "configured" means we have an Anthropic key OR are in CLI mode.
-  const isDocConfigured = () => aiSettings.provider === 'cli' || !!aiSettings.anthropicKey;
+  // The key may have been added for another provider: Doc uses whichever there is.
+  const isDocConfigured = () => aiSettings.provider === 'cli' || !!(aiSettings.anthropicKey || aiSettings.openrouterKey);
+
+  useEffect(() => { unsentMessage = ''; }, []);
 
   const buildContextualSystemPrompt = () => {
     let fullPrompt = systemPrompt;
@@ -121,6 +125,7 @@ export default function Doc() {
     if (isEndingSession) return;
 
     const currentMessages = messages;
+    setError(null);
     setIsEndingSession(true);
 
     if (!isDocConfigured()) {
@@ -203,7 +208,7 @@ ${transcript}`;
       }
     } catch (e) {
       console.error('Session end failed:', e);
-      setError('Failed to save session. Your conversation is still here.');
+      setError({ text: "Couldn't save this session. Your conversation is still here.", action: 'retry', retry: 'end' });
     } finally {
       setIsEndingSession(false);
     }
@@ -213,16 +218,18 @@ ${transcript}`;
     if (!messageText.trim() || isLoading) return;
 
     if (!isDocConfigured()) {
-      setError('Doc needs an Anthropic API key, or switch provider to CLI in Settings.');
+      setError({ ...needsKey('Doc needs an API key before it can reply.'), unsent: messageText });
       return;
     }
 
-    resetInactivityTimer();
-
-    const userMessage = createMessage('user', messageText.trim());
-    const updatedMessages = [...messages, userMessage];
-    setMessages(updatedMessages);
     setInput('');
+    await ask([...messages, createMessage('user', messageText.trim())]);
+  };
+
+  // Get Doc's answer to a conversation that ends with the user's message
+  const ask = async (updatedMessages) => {
+    resetInactivityTimer();
+    setMessages(updatedMessages);
     setError(null);
     setIsLoading(true);
     setSessionStarted(true);
@@ -236,10 +243,12 @@ ${transcript}`;
 
       const response = await sendDocMessage(aiSettings, chatMessages, contextualPrompt);
 
+      if (!response.content) throw new Error('Empty reply');
       const assistantMessage = createMessage('assistant', response.content);
       setMessages([...updatedMessages, assistantMessage]);
     } catch (err) {
-      setError(err.message || 'Failed to connect to Doc');
+      console.error('Doc request failed:', err);
+      setError(explainError(err, "Doc couldn't reply just now. Please try again."));
     } finally {
       setIsLoading(false);
     }
@@ -316,12 +325,11 @@ ${transcript}`;
 
         {isLoading && <ChatBubble state="typing">Doc is reflecting…</ChatBubble>}
 
-        {error && (
-          <div role="alert" className="flex items-center gap-2 bg-danger/20 text-text-strong p-3 rounded-xl text-sm">
-            <WarningCircleIcon size={18} className="shrink-0" />
-            {error}
-          </div>
-        )}
+        <ErrorNotice
+          error={error}
+          onRetry={() => (error.retry === 'end' ? triggerEndSession('manual') : ask(messages))}
+          onOpenSettings={() => { unsentMessage = error.unsent ?? ''; }}
+        />
 
         <div ref={messagesEndRef} />
       </div>

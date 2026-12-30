@@ -15,6 +15,7 @@ import OnboardingWizard from './components/OnboardingWizard';
 import { useUserProfile } from './hooks/useUserProfile';
 import { useGarminAutoRefresh } from './hooks/useGarmin';
 import { useReminderActions } from './hooks/useReminderActions';
+import { OPEN_SETTINGS } from './utils/openSettings';
 import MealLogger from './components/MealLogger';
 import { BottomNav, BottomSheet, ToastHost, Wordmark } from './components/ui';
 
@@ -44,6 +45,18 @@ function App() {
   });
   const [showMoreDrawer, setShowMoreDrawer] = useState(false);
   const [showCoachModal, setShowCoachModal] = useState(false);
+  const [settingsSection, setSettingsSection] = useState(null);
+
+  useEffect(() => {
+    const open = (e) => {
+      setSettingsSection(e.detail);
+      setActiveView('settings');
+      setShowMoreDrawer(false);
+      setShowCoachModal(false);
+    };
+    window.addEventListener(OPEN_SETTINGS, open);
+    return () => window.removeEventListener(OPEN_SETTINGS, open);
+  }, []);
 
   const handleOnboardingComplete = () => setActiveView('coach');
   const handleOnboardingSkip = () => setActiveView('settings');
@@ -65,6 +78,7 @@ function App() {
   };
 
   const handleMoreItemClick = (id) => {
+    setSettingsSection(null);
     setActiveView(id);
     setShowMoreDrawer(false);
     setShowCoachModal(false);
@@ -83,7 +97,7 @@ function App() {
       case 'coach': return <Coach />;
       case 'schedule': return <Schedule onNavigate={setActiveView} onOpenCoach={() => setShowCoachModal(true)} />;
       case 'progress': return <Progress onNavigate={setActiveView} />;
-      case 'settings': return <SettingsView />;
+      case 'settings': return <SettingsView openSection={settingsSection} />;
       case 'doc': return <Doc />;
       default: return <Dashboard onNavigate={setActiveView} />;
     }

@@ -12,10 +12,15 @@ import { lookupBarcode } from '../utils/openFoodFacts';
 import FoodSuggestions from './food/FoodSuggestions';
 import QuantitySheet from './food/QuantitySheet';
 import { FIELD, PANEL, PANEL_CLOSE, SQUARE, SQUARE_MAIN } from './food/loggerStyles';
+import { explainError, httpError, needsKey } from '../utils/aiErrors';
 import { hideToast, showToast } from '../utils/toast';
 import BottomSheet from './ui/BottomSheet';
 import Button from './ui/Button';
 import Chip from './ui/Chip';
+import ErrorNotice from './ui/ErrorNotice';
+
+// A meal left half built to go and add a key, picked up when the logger next opens
+let unfinished = null;
 
 const SHARES = [['Whole', 1], ['½', 1 / 2, 'Half'], ['⅓', 1 / 3, 'A third'], ['¼', 1 / 4, 'A quarter']];
 
@@ -55,10 +60,10 @@ export default function MealLogger({ onClose }) {
   const fileInputRef = useRef(null);
   const draftInputRef = useRef(null);
 
-  const [items, setItems] = useState([]);
-  const [pendingItems, setPendingItems] = useState([]); // photo items awaiting note + AI call
+  const [items, setItems] = useState(unfinished?.items ?? []);
+  const [pendingItems, setPendingItems] = useState(unfinished?.pendingItems ?? []); // photo items awaiting note + AI call
   const [confirmingIndex, setConfirmingIndex] = useState(null);
-  const [draft, setDraft] = useState('');
+  const [draft, setDraft] = useState(unfinished?.draft ?? '');
   const [estimating, setEstimating] = useState(false);
   const [error, setError] = useState(null);
   const [quantityFood, setQuantityFood] = useState(null); // { food, initialQuantity } | null
@@ -68,6 +73,8 @@ export default function MealLogger({ onClose }) {
   const [splitting, setSplitting] = useState(false);
   const [share, setShare] = useState(1); // how much of the recipe you ate
   const undoToast = useRef(null);
+
+  useEffect(() => { unfinished = null; }, []);
 
   // An Undo for this meal makes no sense once the logger has closed
   useEffect(() => () => hideToast(undoToast.current), []);
@@ -146,13 +153,18 @@ export default function MealLogger({ onClose }) {
       const resolved = await resolveNutrition({ query: parsed.name });
       if (resolved) { await pickFood(resolved.food); return; }
       // Nothing on OFF either — AI estimate on the whole phrase.
-      if (!isConfigured()) { setError('Configure AI provider in Settings first'); return; }
+      if (!isConfigured()) {
+        // Offline, the food search itself may be what failed
+        setError(navigator.onLine ? needsKey("Couldn't find that food. Add an API key and Satis can estimate it for you.") : explainError(new TypeError('Failed to fetch')));
+        return;
+      }
       const item = await estimateItem(draft.trim());
       setItems((prev) => [...prev, item]);
       setDraft('');
       draftInputRef.current?.focus();
     } catch (err) {
-      setError(err.message || 'Could not estimate — try rephrasing');
+      console.error('Estimate failed:', err);
+      setError(explainError(err, "Couldn't work that one out. Try again, or describe it another way."));
     } finally {
       setEstimating(false);
     }
@@ -230,7 +242,7 @@ export default function MealLogger({ onClose }) {
       }
       // 2. Otherwise identify with the AI (label/packaged/meal).
       if (!isConfigured()) {
-        setError('Point the camera at a barcode, or add an AI provider in Settings to read labels & meals');
+        setError(needsKey("There's no barcode in that photo. Add an API key and Satis can read labels and meals too."));
         return;
       }
       const ident = await identifyPhoto(pending.base64, note || 'a normal portion');
@@ -244,17 +256,19 @@ export default function MealLogger({ onClose }) {
         return;
       }
       const resolved = await resolveFromPhoto(ident);
-      if (!resolved) { setError('Could not read that — type the food instead'); return; }
+      if (!resolved) { setError({ text: "Couldn't read that photo. Type the food instead." }); return; }
       setPendingItems((prev) => prev.filter((_, i) => i !== index));
       await applyPortion(resolved.food, note);
     } catch (err) {
-      setError(err.message || 'Failed to analyze photo');
+      console.error('Photo failed:', err);
+      setError({ ...(err.photoUnsupported ? { text: err.message } : explainError(err, "Couldn't read that photo. Try again, or type the food instead.")), photo: index });
     } finally {
       setConfirmingIndex(null);
     }
   };
 
   const dismissPending = (index) => {
+    setError(null);
     setPendingItems((prev) => prev.filter((_, i) => i !== index));
   };
 
@@ -266,7 +280,7 @@ export default function MealLogger({ onClose }) {
       const base64 = await fileToBase64(file);
       setPendingItems((prev) => [...prev, { base64, note: '' }]);
     } catch {
-      setError('Failed to read photo');
+      setError({ text: "Couldn't open that photo. Try another one." });
     } finally {
       e.target.value = '';
     }
@@ -410,7 +424,11 @@ export default function MealLogger({ onClose }) {
           </div>
         ))}
 
-        {error && <div role="alert" className="bg-danger/20 text-text-strong text-sm p-3 rounded-xl">{error}</div>}
+        <ErrorNotice
+          error={error}
+          onRetry={() => (error.photo === undefined ? handleEstimate() : confirmPortion(error.photo))}
+          onOpenSettings={() => { unfinished = { items, pendingItems, draft }; onClose(); }}
+        />
 
         {items.length > 0 && (
           <div className="pt-2">
@@ -486,7 +504,7 @@ async function callTextModel(prompt, { maxTokens = 150 } = {}) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ messages: [{ role: 'user', content: prompt }], systemPrompt: '', model: HAIKU_ANTHROPIC }),
     });
-    if (!res.ok) throw new Error('CLI proxy error — is it running? (node scripts/pump-cli-proxy.cjs)');
+    if (!res.ok) throw httpError('CLI proxy error', res.status);
     const data = await res.json();
     return data.content || '';
   } else if (provider === 'openrouter') {
@@ -495,7 +513,7 @@ async function callTextModel(prompt, { maxTokens = 150 } = {}) {
       headers: { 'Authorization': `Bearer ${apiKey}`, 'Content-Type': 'application/json', 'HTTP-Referer': 'pump-fitness-app' },
       body: JSON.stringify({ model: HAIKU_OPENROUTER, messages: [{ role: 'user', content: prompt }], max_tokens: maxTokens, reasoning: OPENROUTER_NO_THINKING }),
     });
-    if (!res.ok) throw new Error('API request failed');
+    if (!res.ok) throw httpError('API request failed', res.status);
     const data = await res.json();
     return data.choices?.[0]?.message?.content || '';
   } else {
@@ -506,7 +524,7 @@ async function callTextModel(prompt, { maxTokens = 150 } = {}) {
     });
     if (!res.ok) {
       const errBody = await res.json().catch(() => ({}));
-      throw new Error(errBody?.error?.message || `API error ${res.status}`);
+      throw httpError(errBody?.error?.message || `API error ${res.status}`, res.status);
     }
     const data = await res.json();
     return textFromContent(data.content);
@@ -536,7 +554,7 @@ async function estimatePortionQuantity(food, description) {
 // Identify (don't compute) the food in a photo, so the DB can supply the numbers.
 async function identifyPhoto(base64, note) {
   const { provider, apiKey } = getApiConfig();
-  if (provider === 'cli') throw new Error('Photo not supported with CLI proxy — switch to Anthropic or OpenRouter in Settings');
+  if (provider === 'cli') throw Object.assign(new Error("Photos don't work with this AI provider. Choose Anthropic or OpenRouter in Settings."), { photoUnsupported: true });
   const prompt = `Identify the food in this image. The user adds: "${note}".
 Return ONLY JSON, no prose:
 {"type":"label|packaged|meal",
@@ -565,7 +583,7 @@ async function callVisionModel(prompt, base64, provider, apiKey) {
         reasoning: OPENROUTER_NO_THINKING,
       }),
     });
-    if (!res.ok) throw new Error('API request failed');
+    if (!res.ok) throw httpError('API request failed', res.status);
     const data = await res.json();
     return data.choices?.[0]?.message?.content || '';
   }
@@ -581,7 +599,7 @@ async function callVisionModel(prompt, base64, provider, apiKey) {
   });
   if (!res.ok) {
     const errBody = await res.json().catch(() => ({}));
-    throw new Error(errBody?.error?.message || `API error ${res.status}`);
+    throw httpError(errBody?.error?.message || `API error ${res.status}`, res.status);
   }
   const data = await res.json();
   return textFromContent(data.content);

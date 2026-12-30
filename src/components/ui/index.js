@@ -11,6 +11,7 @@ export { default as Chip } from './Chip';
 export { default as CountUp } from './CountUp';
 export { default as DayTile } from './DayTile';
 export { default as EmptyState } from './EmptyState';
+export { default as ErrorNotice } from './ErrorNotice';
 export { default as GoalHitCard } from './GoalHitCard';
 export { default as Input } from './Input';
 export { default as IntakePanel } from './IntakePanel';

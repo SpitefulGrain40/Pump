@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
 import { differenceInDays, format, subDays, parseISO } from 'date-fns';
-import { SparkleIcon, WarningCircleIcon, MagnifyingGlassIcon, XIcon, ImageIcon, GearIcon, CameraIcon } from '@phosphor-icons/react';
+import { SparkleIcon, MagnifyingGlassIcon, XIcon, ImageIcon, GearIcon, CameraIcon } from '@phosphor-icons/react';
 import { useLocalStorage } from '../hooks/useLocalStorage';
 import { useSettings } from '../hooks/useSettings';
 import { useUserProfile } from '../hooks/useUserProfile';
@@ -14,6 +14,7 @@ import BottomSheet from './ui/BottomSheet';
 import Button from './ui/Button';
 import ChatBubble from './ui/ChatBubble';
 import ChatInput from './ui/ChatInput';
+import ErrorNotice from './ui/ErrorNotice';
 import Chip from './ui/Chip';
 import Input from './ui/Input';
 import { hideToast, showToast } from '../utils/toast';
@@ -22,6 +23,7 @@ import {
   supersede, isProposalOpen, buildCheckinPrompt, mergeDayFigures,
 } from '../utils/checkin';
 import { readSettings as readGarminSettings, readCache as readGarminCache } from '../services/garmin';
+import { explainError, needsKey } from '../utils/aiErrors';
 import { summariseForCoach } from '../utils/energy';
 import {
   sendMessage,
@@ -149,7 +151,7 @@ export default function Coach() {
     // Don't yank the view to the bottom while the user is browsing search hits.
     if (isSearching && searchQuery) return;
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages, isSearching, searchQuery]);
+  }, [messages, error, isSearching, searchQuery]);
 
   // When a search is active, jump to the top of the results so the user can
   // scroll down through every match in order.
@@ -412,13 +414,14 @@ export default function Coach() {
     return calculations;
   };
 
-  const handleSend = async (messageText = input) => {
-    if ((!messageText.trim() && !pendingImage) || isLoading) return;
+  const handleSend = async (messageText = input, { image = pendingImage, history = messages } = {}) => {
+    if ((!messageText.trim() && !image) || isLoading) return;
 
     if (!isConfigured()) {
-      setError('Please configure your AI provider in Settings first.');
+      setError({ ...needsKey('Coach needs an API key before it can reply.'), unsent: messageText });
       return;
     }
+    setError(null);
 
     let finalMessageText = messageText.trim() || 'What is in this photo?';
 
@@ -433,7 +436,7 @@ export default function Coach() {
           const content = await fetchUrlContent(url);
           urlContents.push(`\n\n---\n**Content from ${url}:**\n${content}\n---`);
         } catch {
-          urlContents.push(`\n\n(Failed to fetch ${url})`);
+          urlContents.push(`\n\n(Couldn't open ${url})`);
         }
       }
       setFetchingUrls(false);
@@ -442,13 +445,12 @@ export default function Coach() {
       }
     }
 
-    const userMessage = createMessage('user', finalMessageText, { image: pendingImage || undefined });
-    const updatedMessages = [...messages, userMessage];
+    const userMessage = createMessage('user', finalMessageText, { image: image || undefined });
+    const updatedMessages = [...history, userMessage];
     hideToast(clearedToast);
     persistMessages(updatedMessages);
     setInput('');
     setPendingImage(null);
-    setError(null);
     setIsLoading(true);
 
     try {
@@ -577,6 +579,7 @@ export default function Coach() {
           : COACH_TOOLS,
         toolExecutor,
       });
+      if (!response.content) throw new Error('Empty reply');
       const { commands, cleanContent } = parseAICommands(response.content);
       console.log('Parsed commands:', commands);
       // During a check-in, changes wait for the user's approval.
@@ -603,13 +606,25 @@ export default function Coach() {
       persistMessages(finalMessages);
     } catch (err) {
       if (isMountedRef.current) {
-        setError(err.message || 'Failed to get response from Coach');
+        console.error('Coach request failed:', err);
+        setError({ ...explainError(err, "Coach couldn't reply just now. Please try again."), unsent: messageText });
       }
     } finally {
       if (isMountedRef.current) {
         setIsLoading(false);
       }
     }
+  };
+
+  // The message is already in the chat, so send it again in place of itself
+  const retry = () => {
+    const unanswered = messages.at(-1)?.role === 'user' ? messages.at(-1) : null;
+    handleSend(error.unsent, { image: unanswered?.image, history: unanswered ? messages.slice(0, -1) : messages });
+  };
+
+  // Put the message back in the box when Coach next opens
+  const keepUnsent = () => {
+    if (error.action === 'add-key' && error.unsent) localStorage.setItem('pump-pending-coach-prompt', error.unsent);
   };
 
   const startCheckinNow = () => {
@@ -646,6 +661,7 @@ export default function Coach() {
 
   const clearChat = () => {
     persistMessages([]);
+    setError(null);
     clearedToast = showToast('Chat cleared', { onUndo: () => persistMessages(messages) });
   };
 
@@ -713,12 +729,7 @@ export default function Coach() {
         {fetchingUrls && <ChatBubble state="typing">Reading your link…</ChatBubble>}
         {isLoading && !fetchingUrls && <ChatBubble state="typing">Coach is typing…</ChatBubble>}
 
-        {error && (
-          <div role="alert" className="flex items-center gap-2 bg-danger/20 text-text-strong p-3 rounded-xl text-sm">
-            <WarningCircleIcon size={18} className="shrink-0" />
-            {error}
-          </div>
-        )}
+        <ErrorNotice error={error} onRetry={retry} onOpenSettings={keepUnsent} />
 
         <div ref={messagesEndRef} />
       </div>

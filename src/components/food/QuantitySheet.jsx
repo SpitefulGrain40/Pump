@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { CheckIcon, XIcon, SpinnerGapIcon } from '@phosphor-icons/react';
 import { FIELD, PANEL, PANEL_CLOSE, SQUARE, SQUARE_MAIN } from './loggerStyles';
+import { explainError } from '../../utils/aiErrors';
+import ErrorNotice from '../ui/ErrorNotice';
 import { scaleFood, parseQuantityWord, round1 } from '../../utils/foodLibrary';
 
 // onEstimateQuantity(description) => Promise<number> — optional AI fallback for
@@ -33,7 +35,7 @@ export default function QuantitySheet({ food, initialQuantity, onConfirm, onCanc
       setDescribing(false);
       setDescription('');
     } catch (err) {
-      setGuessError(err.message || 'Could not estimate that portion');
+      setGuessError(explainError(err, "Couldn't work out that portion. Try again, or type an amount."));
     } finally {
       setGuessing(false);
     }
@@ -88,7 +90,7 @@ export default function QuantitySheet({ food, initialQuantity, onConfirm, onCanc
               {guessing ? <SpinnerGapIcon size={18} className="animate-spin" /> : <CheckIcon size={18} />}
             </button>
           </div>
-          {guessError && <p role="alert" className="mt-1.5 text-[13px] text-danger">{guessError}</p>}
+          {guessError && <div className="mt-2"><ErrorNotice error={guessError} onRetry={runGuess} /></div>}
         </div>
       )}
 
