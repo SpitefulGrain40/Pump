@@ -90,7 +90,12 @@ export function useLocalStorageArray(key, defaultValue = []) {
     commit((list) => list.filter((item) => item.id !== id));
   }, [commit]);
 
+  // Put a removed item back where it was. Used by Undo.
+  const restore = useCallback((item, index) => {
+    commit((list) => (list.some((i) => i.id === item.id) ? list : list.toSpliced(index, 0, item)));
+  }, [commit]);
+
   const clear = useCallback(() => setItems([]), [setItems]);
 
-  return { items, setItems, add, update, remove, clear };
+  return { items, setItems, add, update, remove, restore, clear };
 }

@@ -1,5 +1,8 @@
 // Pure helpers for the two-axis goal model. No React, no localStorage — fully testable.
 
+import { endOfDay, parseISO } from 'date-fns';
+import { forecastToTarget, readingsSince } from './progressCalcs';
+
 export const INTENTS = ['cut', 'recomp', 'bulk', 'maintain'];
 export const PRIMARY_METRICS = ['weight', 'leanmass', 'bodyfat', 'waist', 'strength'];
 
@@ -75,4 +78,15 @@ export function getGoalProgress({ start, current, target }) {
   const raw = (done / total) * 100;
   const percent = Math.round(Math.min(Math.max(raw, 0), 100));
   return { percent, remaining: current - target, total };
+}
+
+// Whether the last four weeks' trend reaches the target by its date. Null when
+// that can't be judged: no date, a date that has passed, or too few readings.
+export function getPace({ series, target, percent, now }) {
+  if (percent >= 100) return { good: true, label: 'Goal reached' };
+  if (target?.value == null || !target.date || parseISO(target.date) < now) return null;
+  if (readingsSince(series, 28).length < 3) return null;
+  const forecast = forecastToTarget(series, target.value);
+  const good = !!forecast && forecast.interceptDate <= endOfDay(parseISO(target.date));
+  return { good, label: good ? 'On pace' : 'Behind pace' };
 }

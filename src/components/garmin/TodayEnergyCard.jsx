@@ -2,6 +2,7 @@ import { format, parseISO } from 'date-fns';
 import { PulseIcon, ArrowsClockwiseIcon } from '@phosphor-icons/react';
 import { useGarmin } from '../../hooks/useGarmin';
 import { todayOutlook } from '../../utils/energy';
+import Card from '../ui/Card';
 
 const kcal = (n) => (n == null ? '—' : Math.round(n).toLocaleString());
 
@@ -9,7 +10,7 @@ function Figure({ label, value, note }) {
   return (
     <div>
       <div className="text-xs text-text-muted">{label}</div>
-      <div className="text-xl font-serif">{value}</div>
+      <div className="text-xl font-serif text-text-strong">{value}</div>
       {note && <div className="text-xs text-text-muted">{note}</div>}
     </div>
   );
@@ -25,13 +26,13 @@ export default function TodayEnergyCard({ eaten, eatTarget }) {
   const left = eatTarget - eaten;
 
   return (
-    <div className="bg-surface rounded-xl p-4">
+    <Card>
       <div className="flex items-center justify-between mb-3">
         <div className="flex items-center gap-2">
           <PulseIcon size={20} className="text-accent" />
-          <span className="font-medium">Today's energy</span>
+          <span className="text-sm font-medium text-text-strong">Today's energy</span>
         </div>
-        <button onClick={refresh} disabled={isLoading} className="p-1 text-text-muted" aria-label="Refresh Garmin data">
+        <button onClick={refresh} disabled={isLoading} className="w-10 h-10 -m-2 flex items-center justify-center text-text-muted" aria-label="Refresh Garmin data">
           <ArrowsClockwiseIcon size={16} className={isLoading ? 'animate-spin' : ''} />
         </button>
       </div>
@@ -49,6 +50,6 @@ export default function TodayEnergyCard({ eaten, eatTarget }) {
 
       {!outlook && !error && <p className="text-xs text-text-muted mt-3">No Garmin data for today yet. Sync your watch, then refresh.</p>}
       {error && <p className="text-xs text-warning mt-3">{error}</p>}
-    </div>
+    </Card>
   );
 }

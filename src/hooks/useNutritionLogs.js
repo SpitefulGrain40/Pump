@@ -1,13 +1,14 @@
 import { useLocalStorageArray } from './useLocalStorage';
 import { createMealLog } from '../utils/dataSchemas';
 import { reportMealLogged } from '../services/reminders';
+import { showToast } from '../utils/toast';
 import { format, parseISO, isToday } from 'date-fns';
 
 // Round to 1 decimal place — fixes float artifacts like 10.00000000000002
 const round1 = (n) => Math.round((Number(n) || 0) * 10) / 10;
 
 export function useNutritionLogs() {
-  const { items: meals, add, update, remove, clear } = useLocalStorageArray('pump-nutrition-logs', []);
+  const { items: meals, add, update, remove, restore, clear } = useLocalStorageArray('pump-nutrition-logs', []);
 
   const logMeal = (items, totals, photoAnalyzed = false, date = null) => {
     const meal = createMealLog(items, totals, photoAnalyzed, date);
@@ -15,6 +16,13 @@ export function useNutritionLogs() {
     // A backdated entry says nothing about whether the current meal is done.
     if (!date) reportMealLogged();
     return meal;
+  };
+
+  const removeMeal = (id) => {
+    const index = meals.findIndex((m) => m.id === id);
+    const meal = meals[index];
+    remove(id);
+    showToast('Meal deleted', { onUndo: () => restore(meal, index) });
   };
 
   const getTodaysMeals = () => {
@@ -91,7 +99,7 @@ export function useNutritionLogs() {
     meals,
     logMeal,
     updateMeal: update,
-    removeMeal: remove,
+    removeMeal,
     getTodaysMeals,
     getTodaysTotals,
     getMealsForDate,

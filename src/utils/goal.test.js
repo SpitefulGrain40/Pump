@@ -1,5 +1,6 @@
+import { addDays, format } from 'date-fns';
 import { describe, it, expect } from 'vitest';
-import { inferIntent, migrateGoal, getGoalProgress } from './goal';
+import { inferIntent, migrateGoal, getGoalProgress, getPace } from './goal';
 
 describe('inferIntent', () => {
   it('returns cut when target below current', () => {
@@ -66,5 +67,29 @@ describe('getGoalProgress', () => {
   });
   it('exposes remaining distance to target', () => {
     expect(getGoalProgress({ start: 80, current: 85, target: 90 }).remaining).toBe(-5);
+  });
+});
+
+describe('getPace', () => {
+  const now = new Date();
+  const day = (n) => format(addDays(now, n), 'yyyy-MM-dd');
+  // Losing 0.1 a day, now at 90
+  const series = [-21, -14, -7, 0].map((d) => ({ date: day(d), value: 90 - d * 0.1 }));
+  const pace = (value, date, over = {}) => getPace({ series, target: { value, date }, percent: 40, now, ...over });
+
+  it('compares the forecast with the target date', () => {
+    expect(pace(88, day(30))).toEqual({ good: true, label: 'On pace' });
+    expect(pace(88, day(10))).toEqual({ good: false, label: 'Behind pace' });
+  });
+  it('is behind when the trend is heading away', () => {
+    expect(pace(95, day(30)).good).toBe(false);
+  });
+  it('says nothing without a date, after it, or with few readings', () => {
+    expect(pace(88, null)).toBeNull();
+    expect(pace(88, day(-3))).toBeNull();
+    expect(pace(88, day(30), { series: series.slice(-2) })).toBeNull();
+  });
+  it('reports a reached goal', () => {
+    expect(pace(88, null, { percent: 100 }).label).toBe('Goal reached');
   });
 });

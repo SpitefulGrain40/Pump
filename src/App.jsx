@@ -15,7 +15,7 @@ import { useUserProfile } from './hooks/useUserProfile';
 import { useGarminAutoRefresh } from './hooks/useGarmin';
 import { useReminderActions } from './hooks/useReminderActions';
 import MealLogger from './components/MealLogger';
-import { BottomNav, BottomSheet, Wordmark } from './components/ui';
+import { BottomNav, BottomSheet, ToastHost, Wordmark } from './components/ui';
 
 const NAV_ITEMS = [
   { id: 'dashboard', label: 'Home', icon: <HouseIcon /> },
@@ -139,6 +139,8 @@ function App() {
           </div>
         </div>
       )}
+
+      <ToastHost />
 
       <div className="fixed bottom-0 left-0 right-0 z-50">
         <BottomNav items={NAV_ITEMS} activeId={showMoreDrawer ? 'more' : activeView} onChange={handleNavClick} />

@@ -1,127 +1,136 @@
-import { Line } from 'react-chartjs-2';
-import { differenceInDays, parseISO, format } from 'date-fns';
-import { TargetIcon } from '@phosphor-icons/react';
-import { getMetric, alignSeriesWithReference } from '../utils/metrics';
-import { getGoalProgress } from '../utils/goal';
-import { INTENT_LABELS } from '../utils/goal';
-import { PALETTE, METRIC_COLORS, TARGET_COLOR, fade } from '../utils/palette';
+import { useState } from 'react';
+import { differenceInCalendarDays, format, parseISO } from 'date-fns';
+import { BarbellIcon, CaretDownIcon, CheckIcon, PersonIcon, RulerIcon, ScalesIcon } from '@phosphor-icons/react';
+import { getMetric } from '../utils/metrics';
+import { getGoalProgress, getPace, INTENT_LABELS } from '../utils/goal';
+import { recentChange } from '../utils/progressCalcs';
+import { METRIC_COLORS, PALETTE, TARGET_COLOR } from '../utils/palette';
+import { timeOf, timeSpan } from './progress/format';
+import LogToday from './home/LogToday';
+import Card from './ui/Card';
+import ProgressBar from './ui/ProgressBar';
 
-const chartOptions = {
-  responsive: true,
-  maintainAspectRatio: false,
-  plugins: { legend: { display: false } },
-  scales: {
-    x: { grid: { color: PALETTE.border }, ticks: { color: PALETTE.textSecondary, font: { size: 10 } } },
-    y: { grid: { color: PALETTE.border }, ticks: { color: PALETTE.textSecondary, font: { size: 10 } } },
-  },
-};
+const ICONS = { weight: ScalesIcon, waist: RulerIcon, bodyfat: RulerIcon, leanmass: PersonIcon, strength: BarbellIcon };
 
+const W = 320;
+const H = 88;
+
+function Trend({ series, target, color, label }) {
+  const values = [...series.map((p) => p.value), ...(target != null ? [target] : [])];
+  const low = Math.min(...values);
+  const high = Math.max(...values);
+  const from = timeOf(series[0].date);
+  const span = timeOf(series.at(-1).date) - from || 1;
+  const x = (p) => 4 + ((timeOf(p.date) - from) / span) * (W - 12);
+  const y = (v) => 8 + (1 - (v - low) / (high - low || 1)) * (H - 20);
+  const line = series.map((p, i) => `${i ? 'L' : 'M'}${x(p).toFixed(1)} ${y(p.value).toFixed(1)}`).join(' ');
+  const last = series.at(-1);
+
+  return (
+    <svg viewBox={`0 0 ${W} ${H}`} className="block w-full" role="img" aria-label={`${label} trend`}>
+      <path d={`${line} L${x(last)} ${H} L${x(series[0])} ${H} Z`} fill={color} opacity=".14" />
+      <path d={line} fill="none" stroke={color} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+      {target != null && <line x1="0" x2={W} y1={y(target)} y2={y(target)} stroke={TARGET_COLOR} strokeWidth="1.5" strokeDasharray="4 4" />}
+      <circle cx={x(last)} cy={y(last.value)} r="4.5" fill={color} stroke={PALETTE.surface} strokeWidth="2.5" />
+    </svg>
+  );
+}
+
+function Figure({ label, value, className = '', labelClass = 'text-text-muted' }) {
+  return (
+    <div className={className}>
+      <div className={`text-[11px] mb-0.5 ${labelClass}`}>{label}</div>
+      <div className="font-serif text-base">{value}</div>
+    </div>
+  );
+}
+
+function Change({ change, unit, good }) {
+  const size = Math.abs(change.delta).toFixed(1);
+  if (size === '0.0') return <span className="text-text-muted">Steady over {timeSpan(change.days)}</span>;
+  return (
+    <span className={good ? 'text-success' : 'text-warning'}>
+      {change.delta > 0 ? 'Up' : 'Down'} {size}{unit} in {timeSpan(change.days)}
+    </span>
+  );
+}
+
+// Slim card for the main goal. Tap to open its trend and today's weigh-in.
 export default function GoalCard({ profile, data }) {
+  const [open, setOpen] = useState(false);
+  const [now] = useState(() => new Date());
+
   const goal = profile.goal || { intent: 'maintain', primaryMetric: 'weight', targets: {} };
   const metric = getMetric(goal.primaryMetric);
-  const color = METRIC_COLORS[goal.primaryMetric] ?? PALETTE.sage;
+  const Icon = ICONS[metric.key] ?? ScalesIcon;
+  const unit = metric.unit === '%' ? '%' : ` ${metric.unit}`;
+  const show = (v) => (v == null ? '—' : `${v}${unit}`);
+
   const current = metric.getCurrent(profile, data);
   const series = metric.getSeries(profile, data);
   const target = metric.supportsTarget ? goal.targets?.[goal.primaryMetric] : null;
   const targetValue = target?.value ?? null;
-  const targetDate = target?.date ?? null;
-
-  const last = series.slice(-14);
-  const delta = last.length >= 2 ? last[last.length - 1].value - last[0].value : null;
-  // Is the trend moving the way this goal wants? (bulk wants weight up; cut/recomp
-  // and bodyfat/waist want down.) Drives the delta colour so "good" is always green.
-  const goodDir = metric.goodDirection ? metric.goodDirection(goal.intent) : 'down';
-  const deltaIsGood = delta == null ? null : (goodDir === 'up' ? delta >= 0 : delta <= 0);
-
-  // getGoalProgress is trivial arithmetic — no memoization needed.
-  const progress = (!metric.supportsTarget || targetValue == null)
-    ? { percent: null }
-    : getGoalProgress({ start: series.length ? series[0].value : current, current, target: targetValue });
-
-  const daysLeft = targetDate ? differenceInDays(parseISO(targetDate), new Date()) : null;
-
-  // Manual/DEXA readings (bodyfat only) plotted as markers alongside the Navy
-  // trend line, not blended into it — see metrics.js's getManualSeries.
-  const manualSeries = metric.getManualSeries ? metric.getManualSeries(profile, data).slice(-14) : [];
-  const { dates, seriesData, referenceData } = alignSeriesWithReference(last, manualSeries);
-
-  const chartData = {
-    labels: dates.map(d => format(parseISO(d), 'MMM d')),
-    datasets: [
-      {
-        label: metric.label,
-        data: seriesData,
-        borderColor: color,
-        backgroundColor: fade(color, 0.1),
-        fill: true,
-        tension: 0.3,
-        pointRadius: 3,
-        pointBackgroundColor: color,
-        spanGaps: true,
-      },
-      ...(referenceData
-        ? [{
-            label: 'DEXA / manual',
-            data: referenceData,
-            borderColor: PALETTE.textStrong,
-            backgroundColor: PALETTE.textStrong,
-            showLine: false,
-            pointStyle: 'rectRot',
-            pointRadius: 6,
-            pointHoverRadius: 7,
-          }]
-        : []),
-      ...(targetValue != null
-        ? [{ label: 'Target', data: dates.map(() => targetValue), borderColor: TARGET_COLOR, borderDash: [5, 5], pointRadius: 0 }]
-        : []),
-    ],
-  };
-
-  const fmt = (v) => (v == null ? '—' : `${v}${metric.unit === '%' ? '' : ' '}${metric.unit}`);
+  const start = series[0]?.value ?? current;
+  const percent = targetValue == null ? null : getGoalProgress({ start, current, target: targetValue }).percent;
+  const pace = getPace({ series, target, percent, now });
+  const change = recentChange(series);
+  const good = change && (metric.goodDirection(goal.intent) === 'up' ? change.delta > 0 : change.delta < 0);
+  const daysLeft = target?.date ? differenceInCalendarDays(parseISO(target.date), now) : null;
 
   return (
-    <div className="bg-surface rounded-xl p-4">
-      <div className="flex items-center justify-between mb-1">
-        <span className="text-[10px] font-medium uppercase tracking-wide text-accent">
-          {INTENT_LABELS[goal.intent]} · {metric.label}
+    <Card className="p-0!">
+      <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="w-full p-4 flex items-center gap-3.5 text-left">
+        <span className="w-[38px] h-[38px] shrink-0 rounded-[11px] bg-surface text-accent flex items-center justify-center"><Icon size={20} /></span>
+        <span className="flex-1 min-w-0">
+          <span className="block satis-eyebrow">{INTENT_LABELS[goal.intent]} · {metric.label}</span>
+          <span className="flex items-baseline gap-1.5 mt-1">
+            <span className="font-serif text-[21px] text-text-strong">{current ?? '—'}</span>
+            <span className="text-xs text-text-muted">{metric.unit}</span>
+          </span>
         </span>
-        {metric.supportsTarget && targetValue != null && (
-          <span className="text-xs text-text-muted flex items-center gap-1">
-            <TargetIcon size={12} /> {fmt(targetValue)}
-          </span>
-        )}
-      </div>
+        <span className="shrink-0 text-right text-xs">
+          {pace && (
+            <span className={`flex items-center justify-end gap-1 text-[10px] font-bold uppercase tracking-wide mb-1 ${pace.good ? 'text-text' : 'text-warning'}`}>
+              {pace.good && <CheckIcon size={12} weight="bold" />}{pace.label}
+            </span>
+          )}
+          {percent != null ? <span className="text-text-muted">{percent}% to goal</span> : change && <Change change={change} unit={unit} good={good} />}
+        </span>
+        <CaretDownIcon size={18} className={`shrink-0 text-text-muted transition-transform ${open ? 'rotate-180' : ''}`} />
+      </button>
 
-      <div className="flex items-baseline gap-2">
-        <span className="text-3xl font-serif text-text-strong">{fmt(current)}</span>
-        {delta != null && (
-          <span className={`text-sm ${deltaIsGood ? 'text-success' : 'text-warning'}`}>
-            {delta > 0 ? '▲' : '▼'} {Math.abs(Math.round(delta * 10) / 10)}{metric.unit === '%' ? '' : metric.unit} / 14d
-          </span>
-        )}
-      </div>
+      {open && (
+        <div className="px-4 pb-4 space-y-4">
+          <div className="bg-surface border border-border rounded-[14px] p-4">
+            {series.length > 0 ? (
+              <>
+                <Trend series={series} target={targetValue} color={METRIC_COLORS[metric.key] ?? PALETTE.sage} label={metric.label} />
+                <div className="flex justify-between mt-3">
+                  <Figure label="Start" value={show(start)} />
+                  <Figure label="Now" value={show(current)} className="text-center text-text-strong" />
+                  {targetValue != null && <Figure label="Target" value={show(targetValue)} className="text-right text-warning" labelClass="" />}
+                </div>
+              </>
+            ) : (
+              <p className="text-sm text-text-muted text-center py-4">No {metric.label.toLowerCase()} history yet — log some to see your trend.</p>
+            )}
+          </div>
 
-      <div className="h-40 mt-3">
-        {series.length > 0 ? (
-          <Line data={chartData} options={chartOptions} />
-        ) : (
-          <div className="h-full flex items-center justify-center text-text-muted text-sm text-center px-4">
-            No {metric.label.toLowerCase()} history yet — log some to see your trend.
-          </div>
-        )}
-      </div>
-
-      {metric.supportsTarget && targetValue != null && progress.percent != null && (
-        <div className="mt-3">
-          <div className="w-full bg-border rounded-full h-2">
-            <div className={`${progress.percent >= 95 ? 'bg-success' : 'bg-accent'} h-2 rounded-full transition-all`} style={{ width: `${progress.percent}%` }} />
-          </div>
-          <div className="flex justify-between text-xs text-text-muted mt-2">
-            <span>{progress.percent}% to goal</span>
-            {daysLeft != null && <span>{daysLeft > 0 ? `${daysLeft} days left` : 'target date passed'}</span>}
-          </div>
+          {percent != null && (
+            <div>
+              <ProgressBar label="Progress to goal" value={percent} target={100} />
+              <div className="flex justify-between gap-3 mt-2.5 text-[12.5px] text-text-muted">
+                <span><span className="font-semibold text-text">{percent}%</span> to goal</span>
+                {daysLeft != null && (
+                  <span>{daysLeft > 0 ? `${daysLeft} day${daysLeft === 1 ? '' : 's'} left` : 'Target date passed'} · {format(parseISO(target.date), 'd MMM yyyy')}</span>
+                )}
+              </div>
+            </div>
+          )}
+          {change && <p className="text-[12.5px]"><Change change={change} unit={unit} good={good} /></p>}
+          <LogToday />
         </div>
       )}
-    </div>
+    </Card>
   );
 }
