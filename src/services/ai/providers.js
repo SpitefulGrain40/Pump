@@ -1,4 +1,4 @@
-import { upgradeModelId, textFromContent } from '../../utils/models.js';
+import { latestOpenRouterModel, upgradeModelId, textFromContent } from '../../utils/models.js';
 const OPENROUTER_URL = 'https://openrouter.ai/api/v1/chat/completions';
 const ANTHROPIC_URL = 'https://api.anthropic.com/v1/messages';
 const CLI_PROXY_URL = 'http://localhost:3141/chat';
@@ -126,10 +126,10 @@ export async function sendToOpenRouter(apiKey, model, messages, systemPrompt) {
       'X-Title': 'Satis Fitness Coach',
     },
     body: JSON.stringify({
-      model: model || 'meta-llama/llama-3.3-70b-instruct:free',
+      model: model ? upgradeModelId(model) : latestOpenRouterModel('sonnet'),
       messages: formattedMessages,
-      max_tokens: 1024,
-      temperature: 0.7,
+      // Newer models think first, and that counts towards this limit
+      max_tokens: 16000,
     }),
   });
 

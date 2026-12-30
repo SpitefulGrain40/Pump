@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { CLAUDE_MODELS, latestModel, upgradeModelId, textFromContent, isUsableSummary } from './models';
+import { CLAUDE_MODELS, OPENROUTER_MODELS, latestModel, latestOpenRouterModel, upgradeModelId, textFromContent, isUsableSummary } from './models';
 
 describe('Claude models', () => {
   it('offers the newest of each family', () => {
@@ -13,8 +13,17 @@ describe('Claude models', () => {
     expect(upgradeModelId('claude-3-5-haiku-20241022')).toBe(latestModel('haiku'));
     expect(upgradeModelId(undefined)).toBe(latestModel('sonnet'));
   });
-  it('leaves OpenRouter ids alone', () => {
+  it('does the same for Claude through OpenRouter', () => {
+    expect(latestOpenRouterModel('sonnet')).toBe('anthropic/claude-sonnet-5.6');
+    expect(upgradeModelId('anthropic/claude-sonnet-4-6')).toBe('anthropic/claude-sonnet-5.6');
+    expect(upgradeModelId('anthropic/claude-haiku-4-5-20251001')).toBe('anthropic/claude-haiku-5.5');
+    expect(upgradeModelId('anthropic/claude-3-5-haiku-20241022')).toBe('anthropic/claude-haiku-5.5');
+  });
+  it('moves off OpenRouter models that are gone and leaves the rest alone', () => {
+    expect(upgradeModelId('google/gemini-2.0-flash-001')).toBe('google/gemini-3.8-flash');
     expect(upgradeModelId('openai/gpt-4o-mini')).toBe('openai/gpt-4o-mini');
+    expect(upgradeModelId('someone/else')).toBe('someone/else');
+    for (const { id } of OPENROUTER_MODELS) expect(upgradeModelId(id)).toBe(id);
   });
   it('reads text from a reply that starts with a thinking block', () => {
     expect(textFromContent([{ type: 'thinking', thinking: '' }, { type: 'text', text: ' {"a":1} ' }])).toBe('{"a":1}');

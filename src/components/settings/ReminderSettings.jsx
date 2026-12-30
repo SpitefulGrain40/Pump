@@ -1,11 +1,15 @@
 import { useState } from 'react';
 import { XIcon, PlusIcon } from '@phosphor-icons/react';
-import { useLocalStorage } from '../hooks/useLocalStorage';
-import { useNutritionLogs } from '../hooks/useNutritionLogs';
-import { suggestTimes, DEFAULT_TIMES, MAX_TIMES } from '../utils/reminders';
+import { useLocalStorage } from '../../hooks/useLocalStorage';
+import { useNutritionLogs } from '../../hooks/useNutritionLogs';
+import { suggestTimes, DEFAULT_TIMES, MAX_TIMES } from '../../utils/reminders';
 import {
   STATE_KEY, TIMES_KEY, isSupported, enableReminders, disableReminders, saveTimes, sendTestReminder,
-} from '../services/reminders';
+} from '../../services/reminders';
+import { showToast } from '../../utils/toast';
+import Button from '../ui/Button';
+import Input from '../ui/Input';
+import { Note } from './parts';
 
 const PROBLEMS = {
   unsupported: "This browser can't receive notifications. On iPhone, add Satis to your home screen first and open it from there.",
@@ -39,63 +43,57 @@ export default function ReminderSettings() {
 
   const change = (next) => run(() => saveTimes(next));
 
+  const removeTime = (index) => {
+    change(times.filter((_, i) => i !== index));
+    showToast('Reminder time removed', { onUndo: () => change(times) });
+  };
+
   const suggest = () => {
     const suggested = suggestTimes(meals);
     if (suggested.length === 0) setMessage('Not enough logged meals yet to suggest times.');
     else run(() => saveTimes(suggested), 'Times set from your recent logging.');
   };
 
-  if (!isSupported()) {
-    return <div className="p-4 bg-bg rounded-lg text-sm text-text-muted">{PROBLEMS.unsupported}</div>;
-  }
+  if (!isSupported()) return <Note>{PROBLEMS.unsupported}</Note>;
 
   return (
-    <div className="space-y-4 p-4 bg-bg rounded-lg">
-      <button
-        onClick={() => run(enabled ? disableReminders : enableReminders)}
-        disabled={busy}
-        className={`w-full py-2 rounded-lg text-sm font-medium disabled:opacity-50 ${enabled ? 'bg-surface-light' : 'bg-accent text-bg'}`}
-      >
+    <div className="space-y-4">
+      <Button variant={enabled ? 'secondary' : 'primary'} onClick={() => run(enabled ? disableReminders : enableReminders)} disabled={busy} style={{ width: '100%' }}>
         {enabled ? 'Turn reminders off' : 'Turn reminders on'}
-      </button>
+      </Button>
 
       <div className="space-y-2">
         {times.map((time, i) => (
-          <div key={i} className="flex items-center gap-2">
-            <input
+          <div key={i} className="flex items-center gap-1">
+            <Input
               type="time"
+              aria-label={`Reminder ${i + 1}`}
               value={time}
               onChange={(e) => e.target.value && change(times.map((t, j) => (j === i ? e.target.value : t)))}
-              className="flex-1 bg-surface border border-border-strong rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-accent"
+              className="flex-1"
             />
             {times.length > 1 && (
-              <button onClick={() => change(times.filter((_, j) => j !== i))} className="p-2 text-text-muted" aria-label="Remove time">
-                <XIcon size={16} />
-              </button>
+              <button type="button" onClick={() => removeTime(i)} aria-label={`Remove ${time}`} className="w-11 h-11 flex items-center justify-center text-text-muted"><XIcon size={18} /></button>
             )}
           </div>
         ))}
         {times.length < MAX_TIMES && (
-          <button onClick={() => change([...times, '16:00'])} className="flex items-center gap-1 text-sm text-accent">
-            <PlusIcon size={16} /> Add a time
-          </button>
+          <button type="button" onClick={() => change([...times, '16:00'])} className="min-h-11 flex items-center gap-1.5 text-[13px] font-semibold text-accent"><PlusIcon size={16} />Add a time</button>
         )}
       </div>
 
-      <button onClick={suggest} disabled={busy} className="w-full py-2 rounded-lg text-sm bg-surface-light disabled:opacity-50">
-        Suggest from my log
-      </button>
-      {enabled && (
-        <button onClick={() => run(sendTestReminder, 'Sent. It should arrive within a few seconds.')} disabled={busy} className="w-full py-2 rounded-lg text-sm bg-surface-light disabled:opacity-50">
-          Send a test
-        </button>
-      )}
+      <div className="flex gap-2.5">
+        <Button variant="secondary" size="sm" className="flex-1 min-h-11" onClick={suggest} disabled={busy}>Suggest from my log</Button>
+        {enabled && (
+          <Button variant="secondary" size="sm" className="flex-1 min-h-11" onClick={() => run(sendTestReminder, 'Sent. It should arrive within a few seconds.')} disabled={busy}>Send a test</Button>
+        )}
+      </div>
 
-      {message && <p className="text-xs text-warning">{message}</p>}
-      <p className="text-xs text-text-muted">
+      {message && <p role="status" className="text-[13px] text-warning">{message}</p>}
+      <Note>
         No reminder if you logged a meal in the 90 minutes before. The server keeps only your times, time zone,
         notification address and when you last logged.
-      </p>
+      </Note>
     </div>
   );
 }

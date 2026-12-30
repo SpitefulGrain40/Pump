@@ -53,7 +53,7 @@ export const DEFAULT_AI_SETTINGS = {
   provider: 'anthropic',
   openrouterKey: '',
   anthropicKey: '',
-  model: 'anthropic/claude-haiku-4-5-20251001',
+  model: 'anthropic/claude-haiku-5.5',
   anthropicModel: 'claude-sonnet-5-6',
   // Enable Anthropic's server-side web search tool for Coach (~$0.01/search,
   // up to 3 per response). Lets Coach look up macros/info without users

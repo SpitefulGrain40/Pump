@@ -4,33 +4,15 @@ import { disableReminders } from '../services/reminders';
 import { DEFAULT_AI_SETTINGS } from '../utils/dataSchemas';
 import { useEffect } from 'react';
 
-// Map old OpenRouter model IDs to new ones (direct Anthropic IDs are matched by
-// family in utils/models.js).
-const MODEL_MIGRATIONS = {
-  'anthropic/claude-3-5-haiku-20241022': 'anthropic/claude-haiku-4-5-20251001',
-  'anthropic/claude-sonnet-4-20250514': 'anthropic/claude-sonnet-4-6',
-};
-
 export function useSettings() {
   const [aiSettings, setAISettings] = useLocalStorage('pump-ai-settings', DEFAULT_AI_SETTINGS);
 
   // Migrate old model IDs on load
   useEffect(() => {
-    let needsUpdate = false;
-    const updates = {};
-
-    if (MODEL_MIGRATIONS[aiSettings.model]) {
-      updates.model = MODEL_MIGRATIONS[aiSettings.model];
-      needsUpdate = true;
-    }
+    const model = aiSettings.model && upgradeModelId(aiSettings.model);
     const anthropicModel = upgradeModelId(aiSettings.anthropicModel);
-    if (anthropicModel !== aiSettings.anthropicModel) {
-      updates.anthropicModel = anthropicModel;
-      needsUpdate = true;
-    }
-
-    if (needsUpdate) {
-      setAISettings((prev) => ({ ...prev, ...updates }));
+    if (model !== aiSettings.model || anthropicModel !== aiSettings.anthropicModel) {
+      setAISettings((prev) => ({ ...prev, model, anthropicModel }));
     }
   }, []);
 

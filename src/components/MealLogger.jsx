@@ -1,4 +1,4 @@
-import { latestModel, textFromContent } from '../utils/models';
+import { latestModel, latestOpenRouterModel, textFromContent } from '../utils/models';
 import { useEffect, useRef, useState } from 'react';
 import { XIcon, CameraIcon, ImageIcon, SpinnerGapIcon, CheckIcon, TrashIcon, BookmarkSimpleIcon } from '@phosphor-icons/react';
 import { useNutritionLogs } from '../hooks/useNutritionLogs';
@@ -440,7 +440,8 @@ function fileToBase64(file) {
 const HAIKU_ANTHROPIC = latestModel('haiku');
 // Haiku now thinks by default, which would use up these small reply limits.
 const NO_THINKING = { type: 'disabled' };
-const HAIKU_OPENROUTER = 'anthropic/claude-haiku-4-5-20251001';
+const HAIKU_OPENROUTER = latestOpenRouterModel('haiku');
+const OPENROUTER_NO_THINKING = { enabled: false };
 
 const CLI_PROXY_URL = 'http://localhost:3141/chat';
 
@@ -470,7 +471,7 @@ async function callTextModel(prompt, { maxTokens = 150 } = {}) {
     const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
       method: 'POST',
       headers: { 'Authorization': `Bearer ${apiKey}`, 'Content-Type': 'application/json', 'HTTP-Referer': 'pump-fitness-app' },
-      body: JSON.stringify({ model: HAIKU_OPENROUTER, messages: [{ role: 'user', content: prompt }], max_tokens: maxTokens }),
+      body: JSON.stringify({ model: HAIKU_OPENROUTER, messages: [{ role: 'user', content: prompt }], max_tokens: maxTokens, reasoning: OPENROUTER_NO_THINKING }),
     });
     if (!res.ok) throw new Error('API request failed');
     const data = await res.json();
@@ -539,6 +540,7 @@ async function callVisionModel(prompt, base64, provider, apiKey) {
         model: HAIKU_OPENROUTER,
         messages: [{ role: 'user', content: [{ type: 'text', text: prompt }, { type: 'image_url', image_url: { url: base64 } }] }],
         max_tokens: 300,
+        reasoning: OPENROUTER_NO_THINKING,
       }),
     });
     if (!res.ok) throw new Error('API request failed');
