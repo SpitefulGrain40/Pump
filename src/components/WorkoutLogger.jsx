@@ -1,10 +1,14 @@
 import { useState, useEffect, useRef } from 'react';
-import { XIcon, CheckIcon, TrophyIcon, PlayIcon, PauseIcon, ArrowCounterClockwiseIcon, ChatCircleIcon, CaretDownIcon, SkipForwardIcon } from '@phosphor-icons/react';
+import { XIcon, CheckIcon, TrophyIcon, PlayIcon, PauseIcon, ArrowCounterClockwiseIcon, ChatCircleIcon, SkipForwardIcon, ArrowRightIcon } from '@phosphor-icons/react';
 import { useWorkoutLogs } from '../hooks/useWorkoutLogs';
 import { useLocalStorage } from '../hooks/useLocalStorage';
 import { formatWorkoutPrompt, markSessionComplete, findReplaceableLog, applyPendingInputs } from '../utils/workoutSession';
-import Coach from './Coach';
+import CoachOverlay, { CoachButton } from './CoachOverlay';
+import Button from './ui/Button';
 import { format } from 'date-fns';
+
+// Set number, last time, reps, weight, tick
+const SET_GRID = 'grid gap-1.5 px-1 grid-cols-[28px_minmax(76px,1fr)_minmax(56px,76px)_minmax(56px,76px)_44px]';
 
 function parseWeight(weightStr) {
   if (typeof weightStr === 'number') return weightStr;
@@ -218,42 +222,28 @@ export default function WorkoutLogger({ workout, onClose, onOpenCoach }) {
 
   if (isComplete) {
     return (
-      <div className="fixed inset-0 bg-bg flex items-center justify-center z-[70] p-4">
-        <div className="bg-surface rounded-2xl w-full max-w-sm p-6 text-center">
-          <div className="w-16 h-16 bg-success/20 rounded-full flex items-center justify-center mx-auto mb-4">
-            <CheckIcon size={32} className="text-success" />
+      <div className="fixed inset-0 z-[70] bg-bg overflow-y-auto">
+        <div className="min-h-full max-w-md mx-auto px-6 py-8 flex flex-col items-center justify-center text-center">
+          <div className="w-20 h-20 mb-5 rounded-full bg-success/15 border-2 border-success text-success flex items-center justify-center">
+            <CheckIcon size={36} />
           </div>
-          <h2 className="text-xl mb-2">Workout Complete!</h2>
-          <p className="text-text-muted mb-4">{workout.name}</p>
+          <h2 className="text-[26px] text-success">Workout complete!</h2>
+          <p className="text-sm text-text-muted mt-1 mb-6">{workout.name}</p>
 
           {newPRs.length > 0 && (
-            <div className="bg-warning/20 rounded-lg p-4 mb-4">
-              <div className="flex items-center justify-center gap-2 text-warning mb-2">
-                <TrophyIcon size={20} />
-                <span className="font-semibold">New PRs!</span>
+            <div className="w-full bg-warning/10 border border-warning/30 rounded-2xl px-5 py-4 mb-6">
+              <div className="flex items-center justify-center gap-2 text-sm font-bold text-warning mb-2">
+                <TrophyIcon size={18} />New PRs!
               </div>
-              {newPRs.map((pr, i) => (
-                <p key={i} className="text-sm">
-                  {pr.name}: {pr.weight} kg
-                </p>
-              ))}
+              {newPRs.map((pr) => <p key={pr.name} className="text-[13px] leading-relaxed">{pr.name}: {pr.weight} kg</p>)}
             </div>
           )}
 
-          <p className="text-xs text-text-muted mb-3">Saved, and ticked off on your schedule.</p>
-
+          <p className="text-xs text-text-muted mb-4">Saved, and ticked off on your schedule.</p>
           {onOpenCoach && (
-            <button
-              onClick={handleAskCoach}
-              className="w-full bg-accent text-bg py-3 rounded-lg font-semibold flex items-center justify-center gap-2 mb-2"
-            >
-              <ChatCircleIcon size={18} />
-              Ask Coach for Analysis
-            </button>
+            <Button className="w-full mb-2.5" onClick={handleAskCoach}><ChatCircleIcon size={18} />Ask Coach for analysis</Button>
           )}
-          <button onClick={onClose} className="w-full bg-surface-light py-3 rounded-lg font-medium">
-            Done, no review
-          </button>
+          <Button variant="secondary" className="w-full" onClick={onClose}>Done, no review</Button>
         </div>
       </div>
     );
@@ -262,220 +252,149 @@ export default function WorkoutLogger({ workout, onClose, onOpenCoach }) {
   const currentEx = exercises[currentExercise];
   const completedSets = currentEx?.actual.sets.filter(Boolean).length || 0;
   const totalSets = currentEx?.planned.sets || 0;
+  const timerButton = 'w-11 h-11 rounded-full bg-accent/20 flex items-center justify-center';
+
+  const numberBox = (setIndex, field, props) => (
+    <input
+      type="number"
+      aria-label={`Set ${setIndex + 1} ${field === 'reps' ? 'reps' : 'weight in kg'}`}
+      value={getInputValue(currentExercise, setIndex, field)}
+      onChange={(e) => handleValueChange(currentExercise, setIndex, field, e.target.value)}
+      onBlur={() => handleValueBlur(currentExercise, setIndex, field)}
+      className="w-full h-11 px-1 bg-bg border border-border-strong rounded-[10px] text-center text-sm text-text-strong focus:outline-none focus:border-accent"
+      {...props}
+    />
+  );
 
   return (
     <div className="fixed inset-0 bg-bg flex flex-col z-[70]">
-      <div className="bg-bg p-4 flex items-center justify-between">
+      <header className="pl-5 pr-2 py-2.5 border-b border-border flex items-center justify-between">
         <div>
-          <h2>{workout.name}</h2>
-          <p className="text-sm text-text-muted">
-            Exercise {currentExercise + 1} of {exercises.length}
-          </p>
+          <h2 className="font-sans text-[15px] font-semibold">{workout.name}</h2>
+          <p className="text-xs text-text-muted mt-0.5">Exercise {currentExercise + 1} of {exercises.length}</p>
         </div>
-        <div className="flex items-center gap-2">
-          <button onClick={onClose} className="text-text-muted hover:text-text">
-            <XIcon size={24} />
-          </button>
-        </div>
-      </div>
+        <button type="button" onClick={onClose} aria-label="Close workout" className="w-11 h-11 flex items-center justify-center text-text-muted">
+          <XIcon size={24} />
+        </button>
+      </header>
 
-      {/* Rest Timer */}
+      {/* Rest timer */}
       {timer > 0 && (
-        <div className="bg-info/20 p-4 flex items-center justify-between">
-          <span className="text-info font-medium">Rest</span>
-          <div className="flex items-center gap-3">
-            <span className="text-2xl font-serif text-info">{formatTime(timer)}</span>
-            <button
-              onClick={() => setIsTimerRunning(!isTimerRunning)}
-              className="p-2 bg-info/30 rounded-full"
-            >
+        <div className="px-5 py-2 flex items-center justify-between bg-accent/10 border-b border-accent/15 text-accent">
+          <span className="text-xs font-bold uppercase tracking-wider">Rest</span>
+          <div className="flex items-center gap-2.5">
+            <span className="font-serif text-[28px] leading-none tabular-nums">{formatTime(timer)}</span>
+            <button type="button" onClick={() => setIsTimerRunning(!isTimerRunning)} aria-label={isTimerRunning ? 'Pause rest' : 'Resume rest'} className={timerButton}>
               {isTimerRunning ? <PauseIcon size={18} /> : <PlayIcon size={18} />}
             </button>
-            <button
-              onClick={() => { setTimer(restTime); setIsTimerRunning(true); }}
-              className="p-2 bg-info/30 rounded-full"
-            >
+            <button type="button" onClick={() => { setTimer(restTime); setIsTimerRunning(true); }} aria-label="Restart rest" className={timerButton}>
               <ArrowCounterClockwiseIcon size={18} />
             </button>
           </div>
         </div>
       )}
 
-      <div className="flex-1 overflow-y-auto p-4">
-        {currentEx && currentEx.skipped && (
-          <div className="space-y-4 py-12 text-center">
-            <SkipForwardIcon size={48} className="mx-auto text-text-muted opacity-50" />
-            <div>
-              <h3 className="text-xl text-text-muted line-through">{currentEx.name}</h3>
-              <p className="text-text-muted text-sm mt-2">Skipped — will not be logged</p>
-            </div>
-            <button
-              onClick={() => handleSkipExercise(currentExercise)}
-              className="px-4 py-2 bg-surface-light rounded-lg text-sm"
-            >
-              Unskip
-            </button>
+      <div className="flex-1 overflow-y-auto p-5">
+        {currentEx?.skipped && (
+          <div className="py-12 text-center">
+            <SkipForwardIcon size={48} className="mx-auto mb-4 text-text-muted opacity-50" />
+            <h3 className="text-[22px] text-text-muted line-through">{currentEx.name}</h3>
+            <p className="text-text-muted text-sm mt-1.5 mb-4">Skipped — will not be logged</p>
+            <Button variant="secondary" onClick={() => handleSkipExercise(currentExercise)}>Unskip</Button>
           </div>
         )}
         {currentEx && !currentEx.skipped && (
-          <div className="space-y-4">
-            <div className="text-center mb-4">
-              <h3 className="text-xl">{currentEx.name}</h3>
-              <p className="text-text-muted text-sm">
+          <>
+            <div className="text-center mb-5">
+              <h3 className="text-[22px]">{currentEx.name}</h3>
+              <p className="text-[13px] text-text-muted mt-1">
                 Coach: {currentEx.planned.sets}×{currentEx.planned.reps}
                 {currentEx.planned.weight > 0 && ` @ ${currentEx.planned.weight}kg`}
               </p>
-              {currentEx.notes && (
-                <p className="text-text-muted text-xs mt-1">{currentEx.notes}</p>
-              )}
+              {currentEx.notes && <p className="text-xs text-text-muted mt-1">{currentEx.notes}</p>}
             </div>
 
-            {/* Column Headers */}
-            <div className="grid grid-cols-[auto_1fr_1fr_1fr_auto] gap-2 px-1 text-xs text-text-muted">
-              <div className="w-8"></div>
-              <div className="text-center">Prev</div>
-              <div className="text-center">Reps</div>
-              <div className="text-center">Weight</div>
-              <div className="w-10"></div>
+            <div className={`${SET_GRID} pb-2 text-[10px] font-semibold uppercase tracking-wider text-text-dim text-center`}>
+              <span />
+              <span className="text-left pl-1">Prev</span>
+              <span>Reps</span>
+              <span>kg</span>
+              <span />
             </div>
 
-            {/* Sets */}
-            <div className="space-y-2">
+            <div className="space-y-1.5">
               {currentEx.actual.sets.map((completed, setIndex) => (
-                <div
-                  key={setIndex}
-                  className={`grid grid-cols-[auto_1fr_1fr_1fr_auto] gap-2 items-center p-2 rounded-lg ${
-                    completed ? 'bg-success/20' : 'bg-surface-light'
-                  }`}
-                >
-                  {/* Set Number */}
-                  <div className="w-8 h-8 rounded-full bg-border flex items-center justify-center text-sm font-medium">
-                    {setIndex + 1}
-                  </div>
-
-                  {/* Previous */}
-                  <div className="text-center text-sm text-text-muted">
-                    {currentEx.prev ? (
-                      <span>{currentEx.prev.reps}×{currentEx.prev.weight}kg</span>
-                    ) : (
-                      <span className="opacity-50">—</span>
-                    )}
-                  </div>
-
-                  {/* Actual Reps */}
-                  <input
-                    type="number"
-                    value={getInputValue(currentExercise, setIndex, 'reps')}
-                    onChange={(e) => handleValueChange(currentExercise, setIndex, 'reps', e.target.value)}
-                    onBlur={() => handleValueBlur(currentExercise, setIndex, 'reps')}
-                    className="w-full bg-bg border border-border-strong rounded px-2 py-1.5 text-center text-sm"
-                  />
-
-                  {/* Actual Weight */}
-                  <input
-                    type="number"
-                    step="0.5"
-                    value={getInputValue(currentExercise, setIndex, 'weight')}
-                    onChange={(e) => handleValueChange(currentExercise, setIndex, 'weight', e.target.value)}
-                    onBlur={() => handleValueBlur(currentExercise, setIndex, 'weight')}
-                    className="w-full bg-bg border border-border-strong rounded px-2 py-1.5 text-center text-sm"
-                  />
-
-                  {/* Complete Checkbox */}
+                <div key={setIndex} className={`${SET_GRID} items-center py-2 rounded-[11px] ${completed ? 'bg-success/15' : 'bg-surface'}`}>
+                  <span className="w-7 h-7 rounded-full bg-border flex items-center justify-center text-[11px] font-bold">{setIndex + 1}</span>
+                  <span className="pl-1 text-xs text-text-muted truncate">
+                    {currentEx.prev ? `${currentEx.prev.reps}×${currentEx.prev.weight}kg` : '—'}
+                  </span>
+                  {numberBox(setIndex, 'reps', { inputMode: 'numeric' })}
+                  {numberBox(setIndex, 'weight', { inputMode: 'decimal', step: '0.5' })}
                   <button
+                    type="button"
                     onClick={() => handleSetComplete(currentExercise, setIndex)}
-                    className={`w-10 h-10 rounded-full flex items-center justify-center ${
-                      completed ? 'bg-success text-on-success' : 'bg-border'
+                    aria-label={`Set ${setIndex + 1} done`}
+                    aria-pressed={completed}
+                    className={`w-11 h-11 rounded-full border-2 flex items-center justify-center transition-colors ${
+                      completed ? 'bg-success border-success text-on-success' : 'border-border-strong'
                     }`}
                   >
-                    {completed ? <CheckIcon size={20} /> : null}
+                    {completed && <CheckIcon size={20} />}
                   </button>
                 </div>
               ))}
             </div>
 
-            {/* Progress indicator */}
-            <div className="text-center text-sm text-text-muted">
-              {completedSets} / {totalSets} sets completed
-            </div>
-          </div>
+            <p className="mt-4 text-center text-[13px] text-text-muted">{completedSets} / {totalSets} sets completed</p>
+          </>
         )}
       </div>
 
-      {/* Navigation */}
-      <div className="bg-bg p-4 border-t border-border space-y-2">
-        <div className="flex gap-3">
-          <button
-            onClick={() => setCurrentExercise(Math.max(0, currentExercise - 1))}
-            disabled={currentExercise === 0}
-            className="flex-1 py-3 bg-surface-light rounded-lg font-medium disabled:opacity-50"
-          >
+      <footer className="px-5 pt-3.5 pb-4 border-t border-border">
+        <div className="flex gap-2.5">
+          <Button variant="secondary" className="flex-1 py-2.5" onClick={() => setCurrentExercise(Math.max(0, currentExercise - 1))} disabled={currentExercise === 0}>
             Previous
-          </button>
-
+          </Button>
           {currentExercise === exercises.length - 1 ? (
             <button
+              type="button"
               onPointerDown={startHold}
               onPointerUp={stopHold}
               onPointerLeave={stopHold}
               onPointerCancel={stopHold}
-              className="relative flex-1 py-3 bg-accent text-bg rounded-lg font-semibold overflow-hidden select-none touch-none"
+              className="relative flex-[2] min-h-11 bg-success text-on-success rounded-xl text-[13.5px] font-bold overflow-hidden select-none touch-none"
             >
               <span
-                className="absolute inset-y-0 left-0 bg-bg/25"
+                className="absolute inset-y-0 left-0 bg-text-strong/35"
                 style={{ width: `${holdProgress}%`, transition: holdProgress === 0 ? 'width 200ms ease-out' : 'none' }}
               />
-              <span className="relative">{holdProgress > 0 ? 'Keep holding…' : 'Hold to Finish'}</span>
+              <span className="relative">{holdProgress > 0 ? 'Keep holding…' : 'Hold to finish'}</span>
             </button>
           ) : (
             <button
+              type="button"
               onClick={() => setCurrentExercise(Math.min(exercises.length - 1, currentExercise + 1))}
-              className="flex-1 py-3 bg-info text-bg rounded-lg font-medium"
+              className="flex-[2] min-h-11 flex items-center justify-center gap-1.5 bg-accent-dim rounded-xl text-[13.5px] font-semibold text-text-strong"
             >
-              Next
+              Next<ArrowRightIcon size={15} />
             </button>
           )}
         </div>
         {currentEx && !currentEx.skipped && (
           <button
+            type="button"
             onClick={() => handleSkipExercise(currentExercise)}
-            className="w-full py-2 text-text-muted text-xs hover:text-text flex items-center justify-center gap-2"
+            className="w-full min-h-11 -mb-2 text-text-muted text-xs flex items-center justify-center gap-1.5"
           >
-            <SkipForwardIcon size={14} />
-            Skip this exercise
+            <SkipForwardIcon size={14} />Skip this exercise
           </button>
         )}
-      </div>
+      </footer>
 
-      {/* Coach floating bubble — same as rest of app */}
-      {!showCoach && (
-        <button
-          onClick={() => setShowCoach(true)}
-          className="fixed bottom-20 right-4 z-[75] w-12 h-12 bg-accent rounded-full flex items-center justify-center shadow-lg"
-          title="Ask Coach"
-        >
-          <ChatCircleIcon size={22} className="text-bg" />
-        </button>
-      )}
-
-      {/* Coach modal — slides up over workout */}
-      {showCoach && (
-        <div className="fixed inset-0 z-[80] flex flex-col bg-bg">
-          <div className="flex items-center justify-between px-4 pt-3 pb-1 border-b border-border">
-            <button
-              onClick={() => setShowCoach(false)}
-              className="p-2 text-text-muted hover:text-text rounded-lg"
-            >
-              <CaretDownIcon size={22} />
-            </button>
-            <span className="text-xs text-text-muted">Coach</span>
-            <div className="w-10" />
-          </div>
-          <div className="flex-1 overflow-hidden">
-            <Coach onClose={() => setShowCoach(false)} />
-          </div>
-        </div>
-      )}
+      {showCoach
+        ? <CoachOverlay onClose={() => setShowCoach(false)} className="z-[80]" />
+        : <CoachButton onClick={() => setShowCoach(true)} className="bottom-32 z-[75]" />}
     </div>
   );
 }

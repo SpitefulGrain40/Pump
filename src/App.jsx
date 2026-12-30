@@ -1,10 +1,11 @@
 import { useState, useEffect } from 'react';
 import {
   HouseIcon, BowlFoodIcon, CalendarBlankIcon, BrainIcon, DotsThreeIcon, ChatCircleIcon, ChartBarIcon, GearIcon,
-  CaretDownIcon, CaretRightIcon,
+  CaretRightIcon,
 } from '@phosphor-icons/react';
 import Dashboard from './components/Dashboard';
 import Coach from './components/Coach';
+import CoachOverlay, { CoachButton } from './components/CoachOverlay';
 import Schedule from './components/Schedule';
 import Progress from './components/Progress';
 import SettingsView from './components/Settings';
@@ -107,38 +108,13 @@ function App() {
       </main>
 
       {/* Floating Coach bubble */}
-      {showCoachBubble && (
-        <button
-          onClick={handleCoachBubbleClick}
-          className="fixed bottom-26 right-4 z-40 w-12 h-12 bg-accent rounded-full flex items-center justify-center shadow-lg"
-          aria-label="Ask Coach"
-        >
-          <ChatCircleIcon size={24} className="text-on-success" />
-        </button>
-      )}
+      {showCoachBubble && <CoachButton onClick={handleCoachBubbleClick} className="bottom-26 z-40" />}
 
       {/* Opened by tapping a food reminder */}
       {logRequested && <MealLogger onClose={clearLogRequest} />}
 
       {/* Coach modal overlay — slide up over current tab */}
-      {showCoachModal && (
-        <div className="fixed inset-0 z-[60] flex flex-col bg-bg animate-slide-up">
-          <div className="flex items-center justify-between px-4 pt-3 pb-1 border-b border-border">
-            <button
-              onClick={() => setShowCoachModal(false)}
-              className="p-2 text-text-muted hover:text-text rounded-lg"
-              aria-label="Close Coach"
-            >
-              <CaretDownIcon size={22} />
-            </button>
-            <span className="text-xs text-text-muted">Coach</span>
-            <div className="w-10" />
-          </div>
-          <div className="flex-1 overflow-hidden">
-            <Coach onClose={() => setShowCoachModal(false)} />
-          </div>
-        </div>
-      )}
+      {showCoachModal && <CoachOverlay onClose={() => setShowCoachModal(false)} className="z-[60]" />}
 
       <ToastHost />
 
