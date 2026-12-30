@@ -4,7 +4,7 @@ import { PaperPlaneTiltIcon } from '@phosphor-icons/react';
 const MAX_HEIGHT = 150;
 
 // Message box that grows with its text, plus the send button.
-export default function ChatInput({ value, onChange, onSend, placeholder, disabled, canSend = !!value.trim(), before }) {
+export default function ChatInput({ value, onChange, onSend, placeholder, disabled, canSend = !!value.trim(), before, autoFocus }) {
   const box = useRef(null);
 
   // Also shrinks it again when the text is cleared after sending
@@ -30,6 +30,7 @@ export default function ChatInput({ value, onChange, onSend, placeholder, disabl
         aria-label={placeholder}
         disabled={disabled}
         rows={1}
+        autoFocus={autoFocus}
         className="flex-1 min-w-0 min-h-11 bg-surface-light border border-border-strong rounded-[14px] px-4 py-2.5 font-serif text-sm leading-normal text-text-strong placeholder:text-text-dim focus:outline-none focus:border-accent resize-none"
       />
       <button

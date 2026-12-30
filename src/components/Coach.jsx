@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
 import { differenceInDays, format, subDays, parseISO } from 'date-fns';
-import { PaperPlaneTiltIcon, SpinnerGapIcon, SparkleIcon, WarningCircleIcon, MagnifyingGlassIcon, XIcon, ImageIcon, LinkSimpleIcon, CaretDownIcon, CaretRightIcon, GearIcon, CameraIcon } from '@phosphor-icons/react';
+import { SparkleIcon, WarningCircleIcon, MagnifyingGlassIcon, XIcon, ImageIcon, GearIcon, CameraIcon } from '@phosphor-icons/react';
 import { useLocalStorage } from '../hooks/useLocalStorage';
 import { useSettings } from '../hooks/useSettings';
 import { useUserProfile } from '../hooks/useUserProfile';
@@ -9,7 +9,14 @@ import { useWorkoutLogs, useWorkoutSchedule, useWorkoutTemplates } from '../hook
 import { useWeightHistory } from '../hooks/useWeightHistory';
 import { useMeasurementHistory } from '../hooks/useMeasurementHistory';
 import { useCheckin, readCheckin } from '../hooks/useCheckin';
-import ProposalCard from './ProposalCard';
+import ChatMessage from './coach/ChatMessage';
+import BottomSheet from './ui/BottomSheet';
+import Button from './ui/Button';
+import ChatBubble from './ui/ChatBubble';
+import ChatInput from './ui/ChatInput';
+import Chip from './ui/Chip';
+import Input from './ui/Input';
+import { hideToast, showToast } from '../utils/toast';
 import {
   CHECKIN_REQUEST, isCheckinActive, splitCommands, describeChanges,
   supersede, isProposalOpen, buildCheckinPrompt, mergeDayFigures,
@@ -51,49 +58,11 @@ function extractUrls(text) {
   return text.match(urlRegex) || [];
 }
 
-// Collapsible URL content component
-function CollapsibleUrlContent({ url, content }) {
-  const [isOpen, setIsOpen] = useState(false);
-  return (
-    <div className="mt-2 rounded-lg overflow-hidden bg-bg/20">
-      <button
-        onClick={() => setIsOpen(!isOpen)}
-        className="w-full flex items-center gap-2 px-3 py-2 text-left text-xs"
-      >
-        {isOpen ? <CaretDownIcon size={14} /> : <CaretRightIcon size={14} />}
-        <LinkSimpleIcon size={12} />
-        <span className="truncate flex-1 opacity-90">{url}</span>
-      </button>
-      {isOpen && (
-        <div className="px-3 py-2 text-xs opacity-80 max-h-48 overflow-y-auto whitespace-pre-wrap bg-bg/10">
-          {content}
-        </div>
-      )}
-    </div>
-  );
-}
+// calorieTarget → "calorie target"
+const fieldName = (key) => (key === 'tdee' ? 'TDEE' : key.replace(/[A-Z]/g, (letter) => ` ${letter.toLowerCase()}`));
 
-// Parse message content to separate text from URL content blocks
-function parseMessageWithUrls(content) {
-  const urlBlockRegex = /\n\n---\n\*\*Content from (https?:\/\/[^*]+):\*\*\n([\s\S]*?)\n---/g;
-  const parts = [];
-  let lastIndex = 0;
-  let match;
-
-  while ((match = urlBlockRegex.exec(content)) !== null) {
-    if (match.index > lastIndex) {
-      parts.push({ type: 'text', content: content.slice(lastIndex, match.index) });
-    }
-    parts.push({ type: 'url', url: match[1], content: match[2] });
-    lastIndex = match.index + match[0].length;
-  }
-
-  if (lastIndex < content.length) {
-    parts.push({ type: 'text', content: content.slice(lastIndex) });
-  }
-
-  return parts.length > 0 ? parts : [{ type: 'text', content }];
-}
+const createMessage = (role, content, extra) => ({ role, content, timestamp: Date.now(), ...extra });
+const createProposal = (commands, lines) => ({ commands, lines, status: 'pending', createdAt: Date.now() });
 
 const QUICK_PROMPTS = [
   { label: 'Progress + schedule review', prompt: "Review my last 2 weeks — completion, weight trend and nutrition averages. Then tell me honestly if I'm on track, and suggest any changes to my workout templates or training cycle to keep me progressing." },
@@ -101,6 +70,9 @@ const QUICK_PROMPTS = [
   { label: 'Log meal', prompt: "I just ate. Let me describe it and you help me log the calories and protein." },
   { label: 'Today\'s workout', prompt: "What's my workout for today? Walk me through it." },
 ];
+
+// The "Chat cleared" message. Its Undo stops being offered once the chat moves on.
+let clearedToast = null;
 
 export default function Coach() {
   // Chat history is held in plain React state (so attached images can render
@@ -115,7 +87,9 @@ export default function Coach() {
       return [];
     }
   });
-  const [input, setInput] = useState('');
+  // A question handed over by another screen, ready to send
+  const [pendingPrompt] = useState(() => localStorage.getItem('pump-pending-coach-prompt') || '');
+  const [input, setInput] = useState(pendingPrompt);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState(null);
   const [searchQuery, setSearchQuery] = useState('');
@@ -127,7 +101,6 @@ export default function Coach() {
   const [promptDraft, setPromptDraft] = useState('');
   const messagesEndRef = useRef(null);
   const messagesContainerRef = useRef(null);
-  const inputRef = useRef(null);
   const fileInputRef = useRef(null);
   const cameraInputRef = useRef(null);
   const isMountedRef = useRef(true);
@@ -168,14 +141,9 @@ export default function Coach() {
 
   const checkin = useCheckin();
 
-  // Check for pending prompt from Schedule banner
   useEffect(() => {
-    const pendingPrompt = localStorage.getItem('pump-pending-coach-prompt');
-    if (pendingPrompt) {
-      setInput(pendingPrompt);
-      localStorage.removeItem('pump-pending-coach-prompt');
-      inputRef.current?.focus();
-    }
+    localStorage.removeItem('pump-pending-coach-prompt');
+    hideToast(clearedToast);
   }, []);
 
   useEffect(() => {
@@ -214,7 +182,7 @@ export default function Coach() {
         } else if (cmd.type === 'LOG_WEIGHT' && cmd.data.weight) {
           logWeight(cmd.data.weight);
           // Keep the profile's "current" snapshot in sync too, matching
-          // WeightModal — history is the source of truth Coach itself reads
+          // the Home weigh-in — history is the source of truth Coach itself reads
           // from, but other surfaces (Settings, useUserProfile helpers) still
           // read profile.currentWeight directly.
           updateProfile({ currentWeight: cmd.data.weight });
@@ -226,7 +194,7 @@ export default function Coach() {
             hip: cmd.data.hip ?? null,
             bodyFatManual: cmd.data.bodyFatManual ?? null,
           });
-          // Same profile-sync as MeasurementModal — only touch fields that
+          // Same profile-sync as the Home measurements form — only touch fields that
           // were actually provided.
           const profileUpdates = {};
           if (cmd.data.waist != null) profileUpdates.waistCircumference = cmd.data.waist;
@@ -341,7 +309,7 @@ export default function Coach() {
           // Show what was updated
           const updatedFields = Object.keys(cmd.data).filter(k => k !== 'onboardingComplete');
           if (updatedFields.length > 0) {
-            executed.push(`✓ Profile updated: ${updatedFields.join(', ')}`);
+            executed.push(`✓ Profile updated: ${updatedFields.map(fieldName).join(', ')}`);
           }
           if (cmd.data.onboardingComplete) {
             executed.push(`✓ Onboarding complete! Welcome to Satis! 🎉`);
@@ -458,7 +426,7 @@ export default function Coach() {
       return;
     }
 
-    let finalMessageText = messageText.trim() || 'Analyze this image';
+    let finalMessageText = messageText.trim() || 'What is in this photo?';
 
     // Check for URLs and fetch their content
     const urls = extractUrls(finalMessageText);
@@ -480,22 +448,14 @@ export default function Coach() {
       }
     }
 
-    const userMessage = {
-      role: 'user',
-      content: finalMessageText,
-      timestamp: Date.now(),
-      image: pendingImage || undefined
-    };
+    const userMessage = createMessage('user', finalMessageText, { image: pendingImage || undefined });
     const updatedMessages = [...messages, userMessage];
+    hideToast(clearedToast);
     persistMessages(updatedMessages);
     setInput('');
     setPendingImage(null);
     setError(null);
     setIsLoading(true);
-    // Reset textarea height
-    if (inputRef.current) {
-      inputRef.current.style.height = 'auto';
-    }
 
     try {
       const context = buildContextFromState(profile, meals, workoutLogs, schedule, weightHistory, completedDays, templates, measurementHistory);
@@ -636,19 +596,10 @@ export default function Coach() {
         assistantContent += '\n\n' + executedActions.join('\n');
       }
 
-      const assistantMessage = {
-        role: 'assistant',
-        content: assistantContent,
-        timestamp: Date.now(),
-      };
+      const assistantMessage = createMessage('assistant', assistantContent);
 
       if (held.length > 0) {
-        assistantMessage.proposal = {
-          commands: held,
-          lines: describeChanges(held, profile),
-          status: 'pending',
-          createdAt: Date.now(),
-        };
+        assistantMessage.proposal = createProposal(held, describeChanges(held, profile));
       } else if (finished) {
         checkin.complete();
       }
@@ -667,10 +618,6 @@ export default function Coach() {
     }
   };
 
-  const handleQuickPrompt = (prompt) => {
-    handleSend(prompt);
-  };
-
   const startCheckinNow = () => {
     if (isLoading) return;
     // Don't open a check-in (which holds changes) if nothing can answer it.
@@ -687,7 +634,7 @@ export default function Coach() {
         .map((c) => mergeDayFigures(c, { profile, schedule }))
         .filter(Boolean);
       const done = executeCommands(commands);
-      updated.push({ role: 'assistant', content: done.join('\n') || 'Nothing needed changing.', timestamp: Date.now() });
+      updated.push(createMessage('assistant', done.join('\n') || 'Nothing needed changing.'));
       checkin.reviewed();
     }
     persistMessages(updated);
@@ -695,11 +642,22 @@ export default function Coach() {
 
   const handleImageSelect = async (e) => {
     const file = e.target.files?.[0];
+    e.target.value = ''; // so the same photo can be picked again
     if (!file) return;
 
     const reader = new FileReader();
     reader.onload = () => setPendingImage(reader.result);
     reader.readAsDataURL(file);
+  };
+
+  const clearChat = () => {
+    persistMessages([]);
+    clearedToast = showToast('Chat cleared', { onUndo: () => persistMessages(messages) });
+  };
+
+  const toggleSearch = () => {
+    setIsSearching(!isSearching);
+    setSearchQuery('');
   };
 
   const filteredMessages = searchQuery
@@ -708,192 +666,62 @@ export default function Coach() {
       )
     : messages;
 
-  const formatMessage = (content) => {
-    const lines = content.split('\n');
-    return lines.map((line, i) => {
-      if (line.startsWith('|') && line.includes('|')) {
-        return (
-          <div key={i} className="font-mono text-xs overflow-x-auto">
-            {line}
-          </div>
-        );
-      }
-      if (line.startsWith('✓')) {
-        return (
-          <div key={i} className="text-success text-sm mt-2">
-            {line}
-          </div>
-        );
-      }
-      if (line.startsWith('- ')) {
-        return (
-          <div key={i} className="ml-2">
-            • {line.substring(2)}
-          </div>
-        );
-      }
-      if (line.startsWith('## ')) {
-        return (
-          <div key={i} className="font-semibold mt-3 mb-1">
-            {line.substring(3)}
-          </div>
-        );
-      }
-      if (line.startsWith('**') && line.endsWith('**')) {
-        return (
-          <div key={i} className="font-semibold">
-            {line.slice(2, -2)}
-          </div>
-        );
-      }
-      return <div key={i}>{line || <br />}</div>;
-    });
-  };
+  const headerButton = 'w-11 h-11 shrink-0 flex items-center justify-center';
+  const photoButton = 'w-11 h-11 shrink-0 rounded-[13px] bg-surface border border-border text-text-muted flex items-center justify-center disabled:opacity-50';
 
   return (
-    <div className="flex flex-col h-full">
-      {/* Header */}
-      <div className="p-4 border-b border-border">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <SparkleIcon size={20} className="text-accent" />
-            <h1 className="text-lg">Coach</h1>
+    <div className="flex flex-col h-full bg-bg">
+      <header className="px-5 py-3.5 border-b border-border">
+        <div className="flex items-center">
+          <span className="w-[38px] h-[38px] shrink-0 mr-3 rounded-[11px] bg-accent-dim text-accent flex items-center justify-center"><SparkleIcon size={20} /></span>
+          <div className="flex-1 min-w-0">
+            <h1 className="text-lg leading-tight">Coach</h1>
+            <p className="text-[11.5px] text-text-muted">Training &amp; nutrition</p>
           </div>
-          <div className="flex items-center gap-2">
-            <button
-              onClick={() => {
-                if (messages.length === 0) {
-                  alert('No chat history to clear.');
-                  return;
-                }
-                if (confirm('Clear chat history? Your other data (meals, workouts, etc.) will be kept.')) {
-                  persistMessages([]);
-                }
-              }}
-              className="px-2 py-1 rounded bg-danger text-bg text-xs"
-            >
-              Clear
-            </button>
-            <button
-              onClick={() => { setPromptDraft(customSystemPrompt); setShowPromptEditor(true); }}
-              className="p-2 rounded-lg text-text-muted hover:text-text"
-              title="Edit Coach persona"
-            >
-              <GearIcon size={18} />
-            </button>
-            <button
-              onClick={() => setIsSearching(!isSearching)}
-              className={`p-2 rounded-lg ${isSearching ? 'bg-accent text-bg' : 'text-text-muted hover:text-text'}`}
-            >
-              <MagnifyingGlassIcon size={20} />
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={clearChat}
+            disabled={messages.length === 0 || isLoading}
+            aria-label="Clear chat"
+            className="h-11 px-2 text-[13px] font-semibold text-text-muted disabled:opacity-40"
+          >
+            Clear
+          </button>
+          <button type="button" onClick={() => { setPromptDraft(customSystemPrompt); setShowPromptEditor(true); }} aria-label="Edit Coach's personality" className={`${headerButton} text-text-muted`}>
+            <GearIcon size={18} />
+          </button>
+          <button type="button" onClick={toggleSearch} aria-label="Search chat" aria-expanded={isSearching} className={`${headerButton} -mr-3 ${isSearching ? 'text-accent' : 'text-text-muted'}`}>
+            <MagnifyingGlassIcon size={20} weight={isSearching ? 'bold' : 'regular'} />
+          </button>
         </div>
         {isSearching && (
-          <div className="mt-3 flex items-center gap-2">
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search chat history..."
-              className="flex-1 bg-surface border border-border-strong rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-accent"
-              autoFocus
-            />
+          <div className="mt-3">
+            <Input type="search" aria-label="Search chat" placeholder="Search chat history…" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} autoFocus />
             {searchQuery && (
-              <button
-                onClick={() => setSearchQuery('')}
-                className="p-2 text-text-muted hover:text-text"
-              >
-                <XIcon size={18} />
-              </button>
+              <p role="status" className="mt-2 text-xs text-text-muted">{filteredMessages.length} message{filteredMessages.length !== 1 ? 's' : ''} found</p>
             )}
           </div>
         )}
-        {!isSearching && (
-          <p className="text-xs text-text-muted mt-1">
-            Your AI fitness coach • {aiSettings.provider === 'openrouter' ? 'OpenRouter' : 'Anthropic'}
-          </p>
-        )}
-        {isSearching && searchQuery && (
-          <p className="text-xs text-text-muted mt-2">
-            {filteredMessages.length} message{filteredMessages.length !== 1 ? 's' : ''} found
-          </p>
-        )}
-      </div>
+      </header>
 
-      {/* Messages */}
-      <div ref={messagesContainerRef} className="flex-1 overflow-y-auto p-4 space-y-4">
+      <div ref={messagesContainerRef} className="flex-1 overflow-y-auto px-5 py-4 flex flex-col gap-3">
         {messages.length === 0 && !isLoading && (
-          <div className="text-center text-text-muted py-8">
-            <SparkleIcon size={40} className="mx-auto mb-3 opacity-50" />
-            <p className="text-sm font-medium text-text">Hey {profile.name?.split(' ')[0] || 'there'}!</p>
-            <p className="text-sm mt-1">I'm your fitness coach. Ready to create your workout plan?</p>
-            <p className="text-sm">Tap a suggestion below or ask me anything.</p>
+          <div className="my-auto text-center font-serif">
+            <h2 className="mb-2 text-[19px]">Hey {profile.name?.split(' ')[0] || 'there'} 👋</h2>
+            <p className="max-w-60 mx-auto text-sm leading-relaxed text-text-muted">I can plan your schedule, adjust your meals and log anything for you.</p>
           </div>
         )}
 
         {filteredMessages.map((msg, i) => (
-          <div
-            key={i}
-            className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}
-          >
-            <div
-              className={`max-w-[85%] rounded-2xl px-4 py-2 ${
-                msg.role === 'user'
-                  ? 'bg-accent text-bg rounded-br-sm'
-                  : 'bg-surface rounded-bl-sm'
-              }`}
-            >
-              {msg.image && (
-                <img
-                  src={msg.image}
-                  alt="Attached"
-                  className="max-w-full rounded-lg mb-2 max-h-48 object-cover"
-                />
-              )}
-              {msg.role === 'user' ? (
-                <div className="text-sm">
-                  {parseMessageWithUrls(msg.content).map((part, j) =>
-                    part.type === 'url' ? (
-                      <CollapsibleUrlContent key={j} url={part.url} content={part.content} />
-                    ) : (
-                      <span key={j} className="whitespace-pre-wrap">{part.content}</span>
-                    )
-                  )}
-                </div>
-              ) : (
-                <div className="text-sm whitespace-pre-wrap">
-                  {formatMessage(msg.content)}
-                </div>
-              )}
-              {msg.proposal && (
-                <ProposalCard proposal={msg.proposal} disabled={isLoading} onAnswer={(apply) => answerProposal(msg, apply)} />
-              )}
-            </div>
-          </div>
+          <ChatMessage key={i} message={msg} disabled={isLoading} onAnswerProposal={(apply) => answerProposal(msg, apply)} />
         ))}
 
-        {fetchingUrls && (
-          <div className="flex justify-start">
-            <div className="bg-surface rounded-2xl rounded-bl-sm px-4 py-3 flex items-center gap-2">
-              <LinkSimpleIcon size={16} className="text-accent" />
-              <span className="text-sm text-text-muted">Fetching link content...</span>
-              <SpinnerGapIcon size={16} className="animate-spin text-accent" />
-            </div>
-          </div>
-        )}
-
-        {isLoading && !fetchingUrls && (
-          <div className="flex justify-start">
-            <div className="bg-surface rounded-2xl rounded-bl-sm px-4 py-3">
-              <SpinnerGapIcon size={20} className="animate-spin text-accent" />
-            </div>
-          </div>
-        )}
+        {fetchingUrls && <ChatBubble state="typing">Reading your link…</ChatBubble>}
+        {isLoading && !fetchingUrls && <ChatBubble state="typing">Coach is typing…</ChatBubble>}
 
         {error && (
-          <div className="flex items-center gap-2 bg-danger/20 text-text-strong p-3 rounded-lg text-sm">
-            <WarningCircleIcon size={18} />
+          <div role="alert" className="flex items-center gap-2 bg-danger/20 text-text-strong p-3 rounded-xl text-sm">
+            <WarningCircleIcon size={18} className="shrink-0" />
             {error}
           </div>
         )}
@@ -902,154 +730,73 @@ export default function Coach() {
       </div>
 
       {checkin.active && (
-        <div className="px-4 pb-2 flex items-center justify-between gap-3 text-xs text-text-muted">
+        <div className="shrink-0 pl-5 pr-2 flex items-center justify-between gap-3 bg-accent-dim text-[13px] text-text">
           <span>Goal check-in: changes wait for your OK.</span>
-          <button onClick={checkin.complete} className="text-accent shrink-0">Finish</button>
+          <button type="button" onClick={checkin.complete} className="min-h-11 px-3 shrink-0 font-semibold text-text-strong">Finish</button>
         </div>
       )}
 
-      {/* Quick prompts — always visible, horizontally scrollable */}
       {!isLoading && (
-        <div className="px-4 pb-2">
-          <div className="flex gap-2 overflow-x-auto pb-1" style={{ scrollbarWidth: 'none' }}>
-            <button
-              onClick={startCheckinNow}
-              className="px-4 py-2 rounded-full text-sm font-medium bg-surface-light text-accent shrink-0"
-            >
-              Goal check-in
-            </button>
-            {QUICK_PROMPTS.map((qp, i) => (
-              <button
-                key={i}
-                onClick={() => handleQuickPrompt(qp.prompt)}
-                className="px-4 py-2 rounded-full text-sm font-medium bg-surface-light text-text-muted hover:text-text shrink-0"
-              >
-                {qp.label}
-              </button>
-            ))}
-          </div>
+        <div className="shrink-0 px-4 py-2 flex gap-2 overflow-x-auto" style={{ scrollbarWidth: 'none' }}>
+          <Chip variant="prompt" className="min-h-10 shrink-0" onClick={startCheckinNow}>Goal check-in</Chip>
+          {QUICK_PROMPTS.map(({ label, prompt }) => (
+            <Chip key={label} variant="prompt" className="min-h-10 shrink-0" onClick={() => handleSend(prompt)}>{label}</Chip>
+          ))}
         </div>
       )}
 
-      {/* Input */}
-      <div className="p-4 border-t border-border">
-        {/* Image preview */}
+      <div className="px-4 py-3 border-t border-border">
         {pendingImage && (
-          <div className="mb-3 relative inline-block">
-            <img
-              src={pendingImage}
-              alt="To send"
-              className="max-h-32 rounded-lg"
-            />
-            <button
-              onClick={() => setPendingImage(null)}
-              className="absolute -top-2 -right-2 bg-danger text-bg rounded-full p-1"
-            >
-              <XIcon size={14} />
+          <div className="relative inline-block mb-3">
+            <img src={pendingImage} alt="To send" className="max-h-32 rounded-lg" />
+            <button type="button" onClick={() => setPendingImage(null)} aria-label="Remove photo" className="absolute -top-3 -right-5 w-11 h-11 flex items-center justify-center">
+              <span className="w-7 h-7 rounded-full bg-surface-light border border-border-strong text-text flex items-center justify-center"><XIcon size={14} /></span>
             </button>
           </div>
         )}
-        <div className="flex gap-2 items-end">
-          <button
-            onClick={() => cameraInputRef.current?.click()}
-            disabled={isLoading}
-            title="Take photo"
-            className="bg-surface border border-border p-3 rounded-xl text-text-muted hover:text-text disabled:opacity-50 shrink-0"
-          >
-            <CameraIcon size={20} />
-          </button>
-          <button
-            onClick={() => fileInputRef.current?.click()}
-            disabled={isLoading}
-            title="Choose from gallery"
-            className="bg-surface border border-border p-3 rounded-xl text-text-muted hover:text-text disabled:opacity-50 shrink-0"
-          >
-            <ImageIcon size={20} />
-          </button>
-          {/* Separate inputs so the camera capture hint stays on its own button.
-              Toggling capture via removeAttribute (like MealLogger does) is fragile —
-              browsers don't all honour mid-flight attribute changes. */}
-          <input
-            ref={cameraInputRef}
-            type="file"
-            accept="image/*"
-            capture="environment"
-            onChange={handleImageSelect}
-            className="hidden"
-          />
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept="image/*"
-            onChange={handleImageSelect}
-            className="hidden"
-          />
-          <textarea
-            ref={inputRef}
-            value={input}
-            onChange={(e) => {
-              setInput(e.target.value);
-              e.target.style.height = 'auto';
-              e.target.style.height = Math.min(e.target.scrollHeight, 150) + 'px';
-            }}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' && !e.shiftKey) {
-                e.preventDefault();
-                handleSend();
-              }
-            }}
-            placeholder={pendingImage ? "Add a message..." : "Ask Coach anything..."}
-            className="flex-1 bg-surface border border-border-strong rounded-xl px-4 py-3 focus:outline-none focus:border-accent resize-none overflow-hidden"
-            disabled={isLoading}
-            rows={1}
-            style={{ minHeight: '48px', maxHeight: '150px' }}
-          />
-          <button
-            onClick={() => handleSend()}
-            disabled={(!input.trim() && !pendingImage) || isLoading}
-            className="bg-accent text-bg p-3 rounded-xl disabled:opacity-50 shrink-0"
-          >
-            <PaperPlaneTiltIcon size={20} />
-          </button>
-        </div>
+        {/* Two inputs, so the camera hint stays on its own button */}
+        <input ref={cameraInputRef} type="file" accept="image/*" capture="environment" onChange={handleImageSelect} className="hidden" />
+        <input ref={fileInputRef} type="file" accept="image/*" onChange={handleImageSelect} className="hidden" />
+        <ChatInput
+          value={input}
+          onChange={setInput}
+          onSend={() => handleSend()}
+          placeholder={pendingImage ? 'Add a message…' : 'Ask Coach…'}
+          disabled={isLoading}
+          canSend={!!input.trim() || !!pendingImage}
+          autoFocus={!!pendingPrompt}
+          before={(
+            <>
+              <button type="button" onClick={() => cameraInputRef.current.click()} disabled={isLoading} aria-label="Take a photo" className={photoButton}><CameraIcon size={20} /></button>
+              <button type="button" onClick={() => fileInputRef.current.click()} disabled={isLoading} aria-label="Choose from gallery" className={photoButton}><ImageIcon size={20} /></button>
+            </>
+          )}
+        />
       </div>
 
-      {/* System prompt editor */}
       {showPromptEditor && (
-        <div className="fixed inset-0 z-[80] bg-scrim flex items-end">
-          <div className="bg-surface w-full rounded-t-2xl p-4 max-h-[80vh] flex flex-col">
-            <div className="flex items-center justify-between mb-3">
-              <h2>Coach Persona</h2>
-              <button onClick={() => setShowPromptEditor(false)} className="p-1 text-text-muted">
-                <XIcon size={20} />
-              </button>
+        <BottomSheet
+          title="Coach's personality"
+          onClose={() => setShowPromptEditor(false)}
+          closeOnOutsideTap={false}
+          footer={(
+            <div className="flex gap-2.5">
+              <Button variant="secondary" className="flex-1" onClick={() => setPromptDraft('')}>Reset to default</Button>
+              <Button className="flex-1" onClick={() => { setCustomSystemPrompt(promptDraft); setShowPromptEditor(false); }}>Save</Button>
             </div>
-            <p className="text-xs text-text-muted mb-3">
-              Override the default Coach system prompt. Leave empty to use the default (profile-aware) prompt. Changes take effect from the next message.
-            </p>
-            <textarea
-              value={promptDraft}
-              onChange={e => setPromptDraft(e.target.value)}
-              className="flex-1 bg-bg border border-border-strong rounded-xl p-3 text-sm resize-none focus:outline-none focus:border-accent font-mono"
-              rows={12}
-              placeholder="Leave empty to use the default context-aware system prompt..."
-            />
-            <div className="flex gap-2 mt-3">
-              <button
-                onClick={() => { setPromptDraft(''); }}
-                className="flex-1 py-2 rounded-xl bg-bg text-text-muted text-sm border border-border"
-              >
-                Reset to default
-              </button>
-              <button
-                onClick={() => { setCustomSystemPrompt(promptDraft); setShowPromptEditor(false); }}
-                className="flex-1 py-2 rounded-xl bg-accent text-bg text-sm font-medium"
-              >
-                Save
-              </button>
-            </div>
-          </div>
-        </div>
+          )}
+        >
+          <p className="mb-3 text-[13px] text-text-muted">
+            Replaces the instructions Coach normally gets, which include your profile and goals. Leave empty to use those. Takes effect from your next message.
+          </p>
+          <textarea
+            value={promptDraft}
+            onChange={(e) => setPromptDraft(e.target.value)}
+            aria-label="Coach's instructions"
+            placeholder="Leave empty to use the normal instructions…"
+            className="w-full h-[38dvh] bg-surface border border-border-strong rounded-xl p-3 text-sm text-text-strong placeholder:text-text-dim resize-none focus:outline-none focus:border-accent"
+          />
+        </BottomSheet>
       )}
     </div>
   );
