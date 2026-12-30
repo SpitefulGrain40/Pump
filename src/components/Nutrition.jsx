@@ -57,7 +57,7 @@ export default function Nutrition() {
   return (
     <div className="px-5 pt-4 pb-20">
       <ScreenHeader
-        title="Nutrition"
+        title="Food"
         subtitle="Your day, meal by meal"
         action={<Button className="rounded-full!" onClick={() => setShowMealLogger(true)}><PlusIcon size={16} />Log meal</Button>}
       />
