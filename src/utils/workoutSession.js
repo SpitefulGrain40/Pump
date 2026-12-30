@@ -56,6 +56,23 @@ export function applyPendingInputs(exercises, pending) {
   return out;
 }
 
+// Applies one change to the three lists that make up an exercise's sets.
+const changeSets = (exercises, index, change) => exercises.map((ex, i) => (i !== index ? ex : {
+  ...ex,
+  actual: { ...ex.actual, sets: change(ex.actual.sets, 'sets'), reps: change(ex.actual.reps, 'reps'), weight: change(ex.actual.weight, 'weight') },
+}));
+
+// One more set, starting from the last set's reps and weight.
+export const addSet = (exercises, index) =>
+  changeSets(exercises, index, (list, field) => [...list, field === 'sets' ? false : list.at(-1)]);
+
+export const removeSet = (exercises, index, setIndex) =>
+  changeSets(exercises, index, (list) => list.filter((_, i) => i !== setIndex));
+
+// Puts back a removed set: { sets, reps, weight }
+export const restoreSet = (exercises, index, setIndex, set) =>
+  changeSets(exercises, index, (list, field) => [...list.slice(0, setIndex), set[field], ...list.slice(setIndex)]);
+
 // Which session of the day a schedule entry refers to.
 export function sessionTypeFor(dayEntry) {
   if (dayEntry && typeof dayEntry === 'object' && !dayEntry.lunch && dayEntry.evening) return 'evening';

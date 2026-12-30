@@ -5,6 +5,9 @@ import {
   markSessionComplete,
   findReplaceableLog,
   applyPendingInputs,
+  addSet,
+  removeSet,
+  restoreSet,
 } from './workoutSession';
 
 const bench = {
@@ -47,6 +50,21 @@ describe('formatWorkoutPrompt', () => {
   it('includes new PRs', () => {
     const out = formatWorkoutPrompt('Push', [bench], [{ name: 'Bench Press', weight: 80 }]);
     expect(out).toContain('New PRs: Bench Press 80kg');
+  });
+});
+
+describe('changing sets mid-workout', () => {
+  const others = { ...bench, name: 'Flyes' };
+  it('adds an unticked set with the last set\'s figures', () => {
+    const [ex, untouched] = addSet([bench, others], 0);
+    expect(ex.actual).toEqual({ sets: [true, true, true, false], reps: [8, 7, 5, 5], weight: [80, 80, 72.5, 72.5] });
+    expect(untouched).toBe(others);
+    expect(bench.actual.sets).toHaveLength(3);
+  });
+  it('removes the chosen set and can put it back', () => {
+    const [ex] = removeSet([bench], 0, 1);
+    expect(ex.actual).toEqual({ sets: [true, true], reps: [8, 5], weight: [80, 72.5] });
+    expect(restoreSet([ex], 0, 1, { sets: true, reps: 7, weight: 80 })[0].actual).toEqual(bench.actual);
   });
 });
 

@@ -1,8 +1,9 @@
 import { useState, useEffect, useRef } from 'react';
-import { XIcon, CheckIcon, TrophyIcon, PlayIcon, PauseIcon, ArrowCounterClockwiseIcon, ChatCircleIcon, SkipForwardIcon, ArrowRightIcon } from '@phosphor-icons/react';
+import { XIcon, CheckIcon, TrophyIcon, PlayIcon, PauseIcon, ArrowCounterClockwiseIcon, ChatCircleIcon, SkipForwardIcon, ArrowRightIcon, PlusIcon, TrashIcon } from '@phosphor-icons/react';
 import { useWorkoutLogs } from '../hooks/useWorkoutLogs';
 import { useLocalStorage } from '../hooks/useLocalStorage';
-import { formatWorkoutPrompt, markSessionComplete, findReplaceableLog, applyPendingInputs } from '../utils/workoutSession';
+import { formatWorkoutPrompt, markSessionComplete, findReplaceableLog, applyPendingInputs, addSet, removeSet, restoreSet } from '../utils/workoutSession';
+import { hideToast, showToast } from '../utils/toast';
 import CoachOverlay, { CoachButton } from './CoachOverlay';
 import Button from './ui/Button';
 import { useCoversPage } from './ui/usePop';
@@ -31,6 +32,11 @@ export default function WorkoutLogger({ workout, onClose, onOpenCoach }) {
   const [newPRs, setNewPRs] = useState([]);
   const [isComplete, setIsComplete] = useState(false);
   const [showCoach, setShowCoach] = useState(false);
+  const [editingSets, setEditingSets] = useState(false);
+  const undoToast = useRef(null);
+
+  // Undoing a removed set makes no sense once the workout has closed
+  useEffect(() => () => hideToast(undoToast.current), []);
 
   useEffect(() => {
     if (workout?.exercises) {
@@ -99,6 +105,35 @@ export default function WorkoutLogger({ workout, onClose, onOpenCoach }) {
     return () => clearInterval(interval);
   }, [isTimerRunning, timer]);
 
+  const saveDraft = (updated) => {
+    const workoutDate = workout.date || format(new Date(), 'yyyy-MM-dd');
+    localStorage.setItem('pump-workout-draft', JSON.stringify({ date: workoutDate, sessionType, exercises: updated, savedAt: new Date().toISOString() }));
+  };
+
+  // Boxes still being typed in are keyed by set number, so commit them first
+  const changeSets = (change) => {
+    const updated = change(applyPendingInputs(exercises, inputValues));
+    setInputValues({});
+    setExercises(updated);
+    saveDraft(updated);
+  };
+
+  const handleRemoveSet = (exerciseIndex, setIndex) => {
+    const { actual } = applyPendingInputs(exercises, inputValues)[exerciseIndex];
+    const removed = { sets: actual.sets[setIndex], reps: actual.reps[setIndex], weight: actual.weight[setIndex] };
+    changeSets((current) => removeSet(current, exerciseIndex, setIndex));
+    undoToast.current = showToast('Set removed', {
+      onUndo: () => {
+        setInputValues({});
+        setExercises((current) => {
+          const updated = restoreSet(current, exerciseIndex, setIndex, removed);
+          saveDraft(updated);
+          return updated;
+        });
+      },
+    });
+  };
+
   const handleSetComplete = (exerciseIndex, setIndex) => {
     const updated = [...exercises];
     updated[exerciseIndex].actual.sets[setIndex] = !updated[exerciseIndex].actual.sets[setIndex];
@@ -110,9 +145,7 @@ export default function WorkoutLogger({ workout, onClose, onOpenCoach }) {
     }
 
     // Auto-save progress to localStorage on every set tick
-    const workoutDate = workout.date || format(new Date(), 'yyyy-MM-dd');
-    const draft = { date: workoutDate, sessionType, exercises: updated, savedAt: new Date().toISOString() };
-    localStorage.setItem('pump-workout-draft', JSON.stringify(draft));
+    saveDraft(updated);
   };
 
   const handleValueChange = (exerciseIndex, setIndex, field, value) => {
@@ -158,6 +191,7 @@ export default function WorkoutLogger({ workout, onClose, onOpenCoach }) {
     setCompletedDays((prev) => markSessionComplete(prev, workoutDate, sessionType));
     setNewPRs(prs);
     setIsComplete(true);
+    hideToast(undoToast.current);
     localStorage.removeItem('pump-workout-draft');
   };
 
@@ -201,9 +235,7 @@ export default function WorkoutLogger({ workout, onClose, onOpenCoach }) {
     updated[index] = { ...updated[index], skipped: !updated[index].skipped };
     setExercises(updated);
     // Persist skip state to draft
-    const workoutDate = workout.date || format(new Date(), 'yyyy-MM-dd');
-    const draft = { date: workoutDate, sessionType, exercises: updated, savedAt: new Date().toISOString() };
-    localStorage.setItem('pump-workout-draft', JSON.stringify(draft));
+    saveDraft(updated);
     // Auto-advance past skipped exercise (unless it's the last one)
     if (updated[index].skipped && index < exercises.length - 1) {
       setCurrentExercise(index + 1);
@@ -254,7 +286,7 @@ export default function WorkoutLogger({ workout, onClose, onOpenCoach }) {
 
   const currentEx = exercises[currentExercise];
   const completedSets = currentEx?.actual.sets.filter(Boolean).length || 0;
-  const totalSets = currentEx?.planned.sets || 0;
+  const totalSets = currentEx?.actual.sets.length || 0;
   const timerButton = 'w-11 h-11 rounded-full bg-accent/20 flex items-center justify-center';
 
   const numberBox = (setIndex, field, props) => (
@@ -334,7 +366,17 @@ export default function WorkoutLogger({ workout, onClose, onOpenCoach }) {
                   </span>
                   {numberBox(setIndex, 'reps', { inputMode: 'numeric' })}
                   {numberBox(setIndex, 'weight', { inputMode: 'decimal', step: '0.5' })}
-                  <button
+                  {editingSets ? (
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveSet(currentExercise, setIndex)}
+                      disabled={totalSets === 1}
+                      aria-label={`Remove set ${setIndex + 1}`}
+                      className="w-11 h-11 rounded-full bg-danger/20 text-text-strong flex items-center justify-center disabled:opacity-40"
+                    >
+                      <TrashIcon size={18} />
+                    </button>
+                  ) : <button
                     type="button"
                     onClick={() => handleSetComplete(currentExercise, setIndex)}
                     aria-label={`Set ${setIndex + 1} done`}
@@ -344,12 +386,22 @@ export default function WorkoutLogger({ workout, onClose, onOpenCoach }) {
                     }`}
                   >
                     {completed && <CheckIcon size={20} />}
-                  </button>
+                  </button>}
                 </div>
               ))}
             </div>
 
-            <p className="mt-4 text-center text-[13px] text-text-muted">{completedSets} / {totalSets} sets completed</p>
+            {editingSets && (
+              <Button variant="secondary" className="w-full mt-2.5" onClick={() => changeSets((current) => addSet(current, currentExercise))}>
+                <PlusIcon size={16} />Add set
+              </Button>
+            )}
+            <div className="mt-2.5 flex items-center justify-center gap-1 text-[13px] text-text-muted">
+              <span>{completedSets} / {totalSets} sets completed</span>
+              <button type="button" onClick={() => setEditingSets((v) => !v)} aria-label={editingSets ? 'Finish changing sets' : 'Change sets'} className="h-11 px-2 flex items-center">
+                <span className="px-3 py-1 rounded-full bg-surface border border-border text-xs font-semibold">{editingSets ? 'Done' : 'Edit'}</span>
+              </button>
+            </div>
           </>
         )}
       </div>
