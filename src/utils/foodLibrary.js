@@ -95,6 +95,12 @@ export function scaleFood(food, quantity) {
   };
 }
 
+// Your share of something already in a meal, such as a third of a recipe.
+export function shareOfItem(item, share) {
+  const part = (value) => (value == null ? value : round1(Number(value) * share));
+  return { ...item, quantity: part(item.quantity), calories: part(item.calories), protein: part(item.protein), carbs: part(item.carbs), fat: part(item.fat) };
+}
+
 // "<amount><unit> name"  — an explicit unit followed by the food name.
 const LEADING_UNIT = /^(\d+(?:\.\d+)?)\s*([a-z]+)\s+(.+)$/i;
 // "name <amount><unit>"  — trailing amount, optional unit.

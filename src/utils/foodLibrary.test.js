@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   normalizeUnit, scaleFood, parseFoodInput, parseQuantityWord, parsePortionNote, unitToBaseQuantity, fuzzyMatch, labelToBaseFood, addOrUpdateFood, touchEntry,
+  shareOfItem,
 } from './foodLibrary';
 
 const chicken = { id: 'food-1', kind: 'food', name: 'Chicken breast', base: { amount: 100, unit: 'g' },
@@ -232,5 +233,16 @@ describe('touchEntry', () => {
     const out = touchEntry([chicken], 'food-1');
     expect(out[0].useCount).toBe(1);
     expect(new Date(out[0].lastUsed).getTime()).toBeGreaterThan(new Date(chicken.lastUsed).getTime());
+  });
+});
+
+describe('shareOfItem', () => {
+  it('scales the amount and every macro, and leaves the original alone', () => {
+    const mince = { name: 'Mince', quantity: 500, unit: 'g', calories: 1000, protein: 100, carbs: 0, fat: 70, source: 'cofid' };
+    expect(shareOfItem(mince, 1 / 3)).toEqual({ ...mince, quantity: 166.7, calories: 333.3, protein: 33.3, fat: 23.3 });
+    expect(mince.calories).toBe(1000);
+  });
+  it('copes with AI estimates, which have no amount', () => {
+    expect(shareOfItem({ name: 'Stew', calories: 800, protein: 60, source: 'ai' }, 0.25)).toMatchObject({ calories: 200, protein: 15, quantity: undefined });
   });
 });

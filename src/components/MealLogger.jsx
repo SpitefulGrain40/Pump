@@ -4,7 +4,7 @@ import { XIcon, CameraIcon, ImageIcon, SpinnerGapIcon, CheckIcon, TrashIcon, Boo
 import { useNutritionLogs } from '../hooks/useNutritionLogs';
 import { useSettings } from '../hooks/useSettings';
 import { useFoodLibrary } from '../hooks/useFoodLibrary';
-import { parseFoodInput, parsePortionNote, unitToBaseQuantity, scaleFood, round1 } from '../utils/foodLibrary';
+import { parseFoodInput, parsePortionNote, unitToBaseQuantity, scaleFood, shareOfItem, round1 } from '../utils/foodLibrary';
 import { resolveNutrition, resolveFromPhoto, searchSuggestions } from '../utils/nutritionResolver';
 import { createLibraryFood } from '../utils/dataSchemas';
 import { detectBarcodeFromDataUrl } from '../utils/barcodeScan';
@@ -15,6 +15,9 @@ import { FIELD, PANEL, PANEL_CLOSE, SQUARE, SQUARE_MAIN } from './food/loggerSty
 import { hideToast, showToast } from '../utils/toast';
 import BottomSheet from './ui/BottomSheet';
 import Button from './ui/Button';
+import Chip from './ui/Chip';
+
+const SHARES = [['Whole', 1], ['½', 1 / 2, 'Half'], ['⅓', 1 / 3, 'A third'], ['¼', 1 / 4, 'A quarter']];
 
 const ITEM_GRID = 'grid grid-cols-[1fr_52px_52px_72px]';
 
@@ -62,12 +65,16 @@ export default function MealLogger({ onClose }) {
   const [namingMeal, setNamingMeal] = useState(false);
   const [mealName, setMealName] = useState('');
   const [savedFlash, setSavedFlash] = useState(null); // item index that just got saved
+  const [splitting, setSplitting] = useState(false);
+  const [share, setShare] = useState(1); // how much of the recipe you ate
   const undoToast = useRef(null);
 
   // An Undo for this meal makes no sense once the logger has closed
   useEffect(() => () => hideToast(undoToast.current), []);
 
-  const totals = items.reduce(
+  // What gets logged. Saving a meal keeps the whole recipe.
+  const eaten = share === 1 ? items : items.map((item) => shareOfItem(item, share));
+  const totals = eaten.reduce(
     (acc, item) => ({
       calories: round1(acc.calories + (Number(item.calories) || 0)),
       protein: round1(acc.protein + (Number(item.protein) || 0)),
@@ -267,7 +274,7 @@ export default function MealLogger({ onClose }) {
 
   const handleSubmit = () => {
     if (items.length === 0) return;
-    logMeal(items, totals, false);
+    logMeal(eaten, totals, false);
     onClose();
   };
 
@@ -281,15 +288,30 @@ export default function MealLogger({ onClose }) {
   const footer = (
     <>
       {items.length > 0 && (
-        <div className="mb-3 text-[13px] text-text-muted">
+        <div className="mb-1 text-[13px] text-text-muted">
+          {splitting && (
+            <div role="group" aria-label="How much of it did you eat?" className="mb-3">
+              <p className="mb-2 text-text">How much of it did you eat?</p>
+              <div className="flex gap-1.5">
+                {SHARES.map(([label, amount, spoken]) => (
+                  <Chip key={label} variant="portion" className="min-h-11" aria-label={spoken} selected={share === amount} onClick={() => setShare(amount)}>{label}</Chip>
+                ))}
+              </div>
+            </div>
+          )}
           <div className="flex items-baseline justify-between gap-3">
-            <span>Total</span>
+            <span>{share === 1 ? 'Total' : 'Your share'}</span>
             <span className="whitespace-nowrap">
               <span className="font-serif text-[17px] text-warning">{Math.round(totals.calories)}</span> kcal ·{' '}
               <span className="font-serif text-[17px] text-clay">{Math.round(totals.protein)}</span>g protein
             </span>
           </div>
-          <p className="text-right text-xs">Carbs {Math.round(totals.carbs)}g · Fat {Math.round(totals.fat)}g</p>
+          <div className="flex items-center justify-between gap-3">
+            <button type="button" onClick={() => { setSplitting((v) => !v); setShare(1); }} className="min-h-11 text-left text-accent">
+              {splitting ? "Don't split it" : 'Cooked for more than you? Split it'}
+            </button>
+            <span className="text-xs whitespace-nowrap">Carbs {Math.round(totals.carbs)}g · Fat {Math.round(totals.fat)}g</span>
+          </div>
         </div>
       )}
 
