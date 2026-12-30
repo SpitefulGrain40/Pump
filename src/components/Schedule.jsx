@@ -464,7 +464,7 @@ export default function Schedule({ onNavigate, onOpenCoach }) {
 
       {/* Day Detail Modal */}
       {showDayDetail && selectedDay && (
-        <div className="fixed inset-0 bg-black/80 flex items-end justify-center z-50">
+        <div className="fixed inset-0 bg-black/80 flex items-end justify-center z-[60]">
           <div className="bg-surface rounded-t-2xl w-full max-w-md max-h-[85vh] overflow-y-auto">
             {/* Header */}
             <div className="sticky top-0 bg-surface p-4 border-b border-border flex items-center justify-between">
