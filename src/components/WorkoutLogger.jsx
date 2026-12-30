@@ -61,10 +61,13 @@ export default function WorkoutLogger({ workout, onClose, onOpenCoach }) {
         const prev = history[0] || null;
         const plannedWeight = typeof ex.weight === 'number' ? ex.weight : parseWeight(ex.weight);
 
+        // Reps can be words, such as "30 sec": the box starts at the number
+        const reps = parseWeight(ex.reps);
+
         // Parse previous weight - could be number or string from old data
         const rawPrevWeight = prev?.weight?.[0];
         const prevWeight = typeof rawPrevWeight === 'number' ? rawPrevWeight : parseWeight(rawPrevWeight);
-        const prevReps = typeof prev?.reps?.[0] === 'number' ? prev.reps[0] : ex.reps;
+        const prevReps = typeof prev?.reps?.[0] === 'number' ? prev.reps[0] : reps;
 
         const initialWeight = prevWeight > 0 ? prevWeight : plannedWeight;
 
@@ -79,7 +82,7 @@ export default function WorkoutLogger({ workout, onClose, onOpenCoach }) {
           } : null,
           actual: {
             sets: Array(ex.sets).fill(false),
-            reps: Array(ex.sets).fill(ex.reps),
+            reps: Array(ex.sets).fill(reps),
             weight: Array(ex.sets).fill(initialWeight),
           },
         };

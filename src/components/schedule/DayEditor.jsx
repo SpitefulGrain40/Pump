@@ -23,7 +23,7 @@ function SessionFields({ label, groups, session, onChange }) {
         <select
           aria-label={label}
           value={session?.type || ''}
-          onChange={(e) => onChange(e.target.value ? { ...session, type: e.target.value } : undefined)}
+          onChange={(e) => onChange(e.target.value ? { ...session, type: e.target.value, exercises: undefined } : undefined)}
           className={`${FIELD} h-12`}
         >
           <option value="">No session</option>

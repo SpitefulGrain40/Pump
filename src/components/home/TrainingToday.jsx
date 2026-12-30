@@ -1,5 +1,6 @@
 import { BarbellIcon } from '@phosphor-icons/react';
 import { getActivity, readDay } from '../../utils/activities';
+import { sessionTemplate } from '../../utils/dayExercises';
 import Badge from '../ui/Badge';
 import Button from '../ui/Button';
 import Card from '../ui/Card';
@@ -27,8 +28,9 @@ function Exercises({ template }) {
 export default function TrainingToday({ day, getTemplate, done, onStart, onOpenSchedule }) {
   const pop = usePop(done);
   const { lunch, evening } = readDay(day);
-  const { type, notes } = lunch ?? evening ?? {};
-  const template = type ? getTemplate(type) : null;
+  const session = lunch ?? evening ?? {};
+  const { type, notes } = session;
+  const template = type ? sessionTemplate(session, getTemplate) : null;
   const label = template?.name || getActivity(type).label || 'No workout scheduled';
   const hasExercises = template?.exercises?.length > 0;
 

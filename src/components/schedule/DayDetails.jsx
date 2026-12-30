@@ -1,6 +1,9 @@
-import { CheckIcon, PencilSimpleLineIcon, PlayIcon, TrashIcon } from '@phosphor-icons/react';
+import { useState } from 'react';
+import { CheckIcon, PencilSimpleLineIcon, PlayIcon, PlusIcon, TrashIcon } from '@phosphor-icons/react';
 import { getActivity } from '../../utils/activities';
+import { sessionTemplate } from '../../utils/dayExercises';
 import Button from '../ui/Button';
+import ExerciseEditor from './ExerciseEditor';
 import { usePop } from '../ui/usePop';
 
 const amount = (ex) => [`${ex.sets} × ${ex.reps}`, ex.weight > 0 && `${ex.weight} kg`].filter(Boolean).join(' · ');
@@ -17,13 +20,23 @@ function EveningExtra({ evening }) {
   );
 }
 
-function Plan({ template, done }) {
+// Days off have no exercises to change
+const OFF = ['rest', 'family'];
+
+function Plan({ template, done, onEdit }) {
   return (
     <div className="mt-3.5 space-y-3 text-[12.5px] leading-normal text-text-muted">
       {template.warmup?.length > 0 && <p><span className="font-semibold text-text">Warm-up:</span> {template.warmup.join(', ')}</p>}
       {template.exercises?.length > 0 && (
         <div>
-          <div className="satis-eyebrow mb-1">Exercises</div>
+          <div className="flex items-center justify-between">
+            <div className="satis-eyebrow">Exercises</div>
+            {onEdit && (
+              <button type="button" onClick={onEdit} aria-label="Edit exercises" className="h-11 pl-3 flex items-center">
+                <span className="px-3 py-1 rounded-full border border-(--satis-border-forest) text-[11.5px] font-bold text-accent">Edit</span>
+              </button>
+            )}
+          </div>
           <ul className={done ? 'line-through' : 'text-text'}>
             {template.exercises.map((ex) => (
               <li key={ex.name} className="flex justify-between gap-3 py-1.5 text-[13px] border-b border-border last:border-0">
@@ -46,7 +59,8 @@ function Plan({ template, done }) {
   );
 }
 
-function Session({ title, session, template, done, onToggle, onStart }) {
+function Session({ title, session, template, done, onToggle, onStart, onSaveExercises }) {
+  const [editing, setEditing] = useState(false);
   const { label, emoji } = getActivity(session.type);
   const pop = usePop(done);
   return (
@@ -70,8 +84,23 @@ function Session({ title, session, template, done, onToggle, onStart }) {
         </button>
       </div>
       {session.notes && <p className="mt-2 text-[13px] text-text-muted">{session.notes}</p>}
-      {template && <Plan template={template} done={done} />}
-      {template?.exercises?.length > 0 && !done && (
+      {editing ? (
+        <div className="mt-3.5">
+          <ExerciseEditor
+            exercises={template?.exercises ?? []}
+            sessionName={`${label} session`}
+            onSave={(exercises, everyTime) => { onSaveExercises(exercises, everyTime); setEditing(false); }}
+            onCancel={() => setEditing(false)}
+          />
+        </div>
+      ) : template && <Plan template={template} done={done} onEdit={done ? undefined : () => setEditing(true)} />}
+      {!editing && session.exercises && <p className="mt-2 text-xs text-text-muted">Exercises changed for this day only</p>}
+      {!editing && !done && !template?.exercises?.length && !OFF.includes(session.type) && (
+        <button type="button" onClick={() => setEditing(true)} className="mt-1 min-h-11 flex items-center gap-1.5 text-[13px] font-semibold text-accent">
+          <PlusIcon size={16} />Add exercises
+        </button>
+      )}
+      {!editing && template?.exercises?.length > 0 && !done && (
         <Button className="w-full mt-4" onClick={onStart}><PlayIcon size={16} />Start workout</Button>
       )}
     </section>
@@ -88,16 +117,18 @@ function Fact({ label, className = '', children }) {
 }
 
 // Everything planned for one day, in the sheet and in the Day view.
-export default function DayDetails({ day, completed = {}, getTemplate, onToggle, onStart, onEdit, onClear }) {
+export default function DayDetails({ day, completed = {}, getTemplate, onToggle, onStart, onEdit, onClear, onSaveExercises }) {
   const empty = !day.lunch && !day.evening;
   const session = (key, title) => day[key] && (
     <Session
       title={title}
       session={day[key]}
-      template={getTemplate(day[key].type)}
+      key={day[key].type}
+      template={sessionTemplate(day[key], getTemplate)}
       done={!!completed[key]}
       onToggle={() => onToggle(key)}
       onStart={() => onStart(key)}
+      onSaveExercises={(exercises, everyTime) => onSaveExercises(key, exercises, everyTime)}
     />
   );
 

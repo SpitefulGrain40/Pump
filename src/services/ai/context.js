@@ -583,6 +583,14 @@ export function buildContextFromState(profile, nutritionLogs, workoutLogs, worko
     }
   }
 
+  // Exercises changed by hand for today only, which the saved workouts don't show
+  for (const session of [todaySchedule?.lunch, todaySchedule?.evening]) {
+    if (session?.exercises && todayWorkout) {
+      const list = session.exercises.map((ex) => `${ex.name} ${ex.sets}×${ex.reps}${ex.weight > 0 ? ` @ ${ex.weight}kg` : ''}`).join(', ');
+      todayWorkout += `. ${session.type} exercises for today only: ${list}`;
+    }
+  }
+
   const recentWorkouts = workoutLogs
     .filter((w) => w.completedAt)
     .sort((a, b) => new Date(b.date) - new Date(a.date))

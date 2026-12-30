@@ -5,6 +5,7 @@ import { useWorkoutSchedule, useWorkoutTemplates } from '../hooks/useWorkoutLogs
 import { useUserProfile } from '../hooks/useUserProfile';
 import { useLocalStorage } from '../hooks/useLocalStorage';
 import { getActivity, readDay } from '../utils/activities';
+import { sessionTemplate, withDayExercises } from '../utils/dayExercises';
 import { getPhaseLabel, resolveDaySchedule } from '../utils/schedule';
 import { showToast } from '../utils/toast';
 import WorkoutLogger from './WorkoutLogger';
@@ -61,7 +62,7 @@ function PhaseLabel({ phase }) {
 
 export default function Schedule({ onNavigate, onOpenCoach }) {
   const { schedule, setDay } = useWorkoutSchedule();
-  const { getTemplate } = useWorkoutTemplates();
+  const { getTemplate, setTemplate } = useWorkoutTemplates();
   const { profile, getWeekTypeForDate } = useUserProfile();
   const [completedDays, setCompletedDays] = useLocalStorage('pump-completed-workouts', {});
 
@@ -135,13 +136,22 @@ export default function Schedule({ onNavigate, onOpenCoach }) {
     showToast('Day cleared', { onUndo: () => setDay(dateStr, before) });
   };
 
+  // "Every time" changes the list shared by all sessions of that type. Any one-off
+  // list on this day goes, or it would hide the change.
+  const saveExercises = (dateStr, sessionType, exercises, everyTime) => {
+    const day = dayFor(dateStr);
+    if (everyTime) setTemplate(day[sessionType].type, exercises);
+    if (!everyTime || day[sessionType].exercises) setDay(dateStr, withDayExercises(day, sessionType, everyTime ? null : exercises));
+    showToast(everyTime ? `Saved for every ${getActivity(day[sessionType].type).label} session` : 'Saved for this day');
+  };
+
   const startWorkout = (dateStr, sessionType) => {
-    const { type } = dayFor(dateStr)[sessionType];
+    const session = dayFor(dateStr)[sessionType];
     setActiveWorkout({
-      name: `${getActivity(type).label} · ${format(parseISO(dateStr), 'd MMM')}`,
+      name: `${getActivity(session.type).label} · ${format(parseISO(dateStr), 'd MMM')}`,
       date: dateStr,
       sessionType,
-      exercises: getTemplate(type).exercises,
+      exercises: sessionTemplate(session, getTemplate).exercises,
     });
     setSheet(null);
   };
@@ -155,6 +165,7 @@ export default function Schedule({ onNavigate, onOpenCoach }) {
       onToggle={(session) => toggleComplete(dateStr, session)}
       onStart={(session) => startWorkout(dateStr, session)}
       onEdit={() => setSheet({ dateStr, editing: true })}
+      onSaveExercises={(...change) => saveExercises(dateStr, ...change)}
       onClear={schedule[dateStr] != null ? () => clearDay(dateStr) : undefined}
     />
   );
