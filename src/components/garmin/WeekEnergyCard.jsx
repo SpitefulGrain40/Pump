@@ -30,7 +30,7 @@ export default function WeekEnergyCard() {
 
   return (
     <div className="bg-surface-light rounded-xl p-4">
-      <h3 className="font-medium mb-1">Energy: last 7 finished days</h3>
+      <h3 className="mb-1">Energy: last 7 finished days</h3>
       <p className="text-xs text-text-muted mb-3">Target: {balance(target)} a day. Tap a day to count it or leave it out.</p>
 
       {rows.length === 0 && <p className="text-sm text-text-muted">No finished days from Garmin yet.</p>}
@@ -46,7 +46,7 @@ export default function WeekEnergyCard() {
             {r.partial && !r.counts ? ' (part logged?)' : ''}
           </span>
           {r.logged && (
-            <span className={`text-sm font-medium ${isOnTarget(r.deficit, target, intent) ? 'text-accent' : 'text-warning'}`}>
+            <span className={`text-sm font-medium ${isOnTarget(r.deficit, target, intent) ? 'text-success' : 'text-warning'}`}>
               {r.deficit < 0 ? `+${kcal(-r.deficit)}` : `−${kcal(r.deficit)}`}
             </span>
           )}
@@ -54,7 +54,7 @@ export default function WeekEnergyCard() {
       ))}
 
       {average != null && (
-        <p className={`text-sm font-semibold mt-3 ${isOnTarget(average, target, intent) ? 'text-accent' : 'text-warning'}`}>
+        <p className={`text-sm font-semibold mt-3 ${isOnTarget(average, target, intent) ? 'text-success' : 'text-warning'}`}>
           Average: {balance(average)} over {counted} day{counted === 1 ? '' : 's'}
         </p>
       )}

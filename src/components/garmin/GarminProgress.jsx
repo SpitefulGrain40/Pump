@@ -8,7 +8,7 @@ export default function GarminProgress() {
 
   return (
     <section className="space-y-3">
-      <h2 className="text-sm font-semibold text-text-muted uppercase tracking-wider">Garmin</h2>
+      <h2 className="font-sans text-sm font-semibold text-text-muted uppercase tracking-wider">Garmin</h2>
       <WeekEnergyCard />
       <TrainingCard />
     </section>

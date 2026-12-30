@@ -1,0 +1,195 @@
+/* Satis UI tokens. Every colour, and where it may be used. src/utils/palette.js
+   repeats the ones charts need, and its test keeps the two in step. */
+:root {
+  --satis-sage: #88aa99; /* Brand accent / primary action: primary button fill, focused input border, wordmark, app icon. As text, on page, surface, card and forest-panel. Text on a sage fill is page or on-success. Also the labels and units on the accent card. */
+  --satis-success: #2fce85; /* Goal-hit green: goal card fill, completion check, goals reached (from 95%), standout bar, NEW PR badge. As text, on page, surface, card and forest-panel. Text on a success fill is on-success. */
+  --satis-on-success: #06281a; /* Text and check strokes on a success fill, and the S of the primary app icon on sage. */
+  --satis-page: #0a1410; /* Outermost page background and the bottom nav. Also the label colour on the sage primary button. */
+  --satis-surface: #0e1c14; /* Input, secondary button and container surfaces. Background of the alternate app icon, and the forest wordmark on light backgrounds. */
+  --satis-card: #111f17; /* Card and chart background. */
+  --satis-border: #1c2e22; /* Subtle border / track background: card, nav and secondary button borders, progress track, chart gridlines. Decorative: 1.2:1 on card and surface, so it does not mark a control on its own; use satis-border-strong for that. */
+  --satis-border-strong: #457254; /* Outlines that carry meaning: input borders and the not-done checklist circle. At least 3:1 on page, surface and card. */
+  --satis-border-forest: #244a31; /* Border of the accent card. Decorative. */
+  --satis-forest-line: #2c5a3d; /* Border of the intake panel, action chips and the user’s chat bubble. Decorative. */
+  --satis-modal: #243a2c; /* Declared by satis-ui for modal surfaces; no component in the bundle uses it. */
+  --satis-toast: #1a3325; /* Toast background, with text-strong and sage on it. */
+  --satis-scrim: rgba(5,16,11,.72); /* Dims the screen behind a bottom sheet. */
+  --satis-forest-accent: #16331f; /* Top of the accent card’s background, fading to satis-forest-deep. */
+  --satis-forest-deep: #0e1f15; /* Bottom of the accent card’s background. */
+  --satis-forest-panel: #1d4029; /* Declared by satis-ui; no component in the bundle uses it since the accent card took the app’s gradient. */
+  --satis-forest-hero: #244e34; /* Background of the milestone card and the user’s chat bubble, and the top of the intake panel. With text, text-strong or success on it. */
+  --satis-forest-bright: #479362; /* Chart bars that reached target. At least 4.5:1 on card. */
+  --satis-intake-mid: #123021; /* Middle of the intake panel’s background, which runs from satis-forest-hero to satis-intake-end. */
+  --satis-intake-end: #06120c; /* Bottom of the intake panel’s background. */
+  --satis-ring-track: #0c1a12; /* Unfilled part of an intake ring. */
+  --satis-clay: #d18b6b; /* Protein. On page, surface and card. */
+  --satis-slate: #6f9cb8; /* Water, and weight or other trend lines; slate badge text. On page, surface and card. */
+  --satis-night: #5f8ca0; /* Night-shift dot on a day tile. The day shift uses satis-sage. */
+  --satis-off: #3a5648; /* Off-shift dot on a day tile. Faint on purpose: the tile’s label says the shift in words. */
+  --satis-tint-warm: #2e2418; /* Day tile background for legs and core. */
+  --satis-tint-warm-line: #4a3a24; /* Border of a warm day tile. Decorative. */
+  --satis-tint-cool: #16262e; /* Day tile background for bike, skate and rides. */
+  --satis-tint-cool-line: #2a4450; /* Border of a cool day tile. Decorative. */
+  --satis-tint-rest: #0e1812; /* Day tile background for rest days. */
+  --satis-tint-rest-line: #172219; /* Border of a rest day tile. Decorative. */
+  --satis-honey: #cba45c; /* Calories, and targets. Also honey badge text. On page, surface and card. */
+  --satis-clay-deep: #b87a6d; /* Clay badge text and border. On page, surface and card, not on the accent card. Errors and over-limit use satis-danger. */
+  --satis-danger: #e0594d; /* Over-limit and error: destructive button, input error, ceiling metrics past 105%. As text, on page, surface and card. */
+  --satis-text-strong: #e6f0ea; /* Headings, big numbers and typed values. On page, surface, card and the accent card. */
+  --satis-text: #c8ddd2; /* Primary body text, on page, surface, card and every forest step. */
+  --satis-text-secondary: #7a9e8a; /* Labels, captions, dimmed content, on page, surface, card and the accent card. Below 4.5:1 on forest-panel, forest-hero, forest-bright and modal. */
+  --satis-text-dim: #668d75; /* Input placeholders and trend-chart date labels, on page, surface and card. */
+}
+[data-theme="doc"] {
+  --satis-sage: #5f8ca0;
+  --satis-page: #08120f;
+  --satis-surface: #101c22;
+  --satis-card: #101c22;
+  --satis-border: #1d2e36;
+  --satis-border-strong: #436d80;
+  --satis-border-forest: #2a4450;
+  --satis-forest-line: #2a4450;
+  --satis-toast: #13242b;
+  --satis-forest-accent: #101c22;
+  --satis-forest-deep: #08120f;
+  --satis-forest-hero: #223843;
+  --satis-intake-mid: #13242b;
+  --satis-intake-end: #08120f;
+  --satis-text: #c5d3da;
+  --satis-text-secondary: #6b8794;
+  --satis-text-dim: #68889b;
+}
+:root {
+  --satis-s1: 4px; /* Smallest step. */
+  --satis-s2: 8px; /* Gap between badges; gap under an eyebrow in the README’s card example. */
+  --satis-s3: 12px; /* Gap between buttons; space above a progress bar. */
+  --satis-s4: 16px; /* Space between a card and the action below it. */
+  --satis-s5: 20px; /* Between s4 and s6. */
+  --satis-s6: 24px; /* Page padding on the outermost container. */
+  --satis-s8: 32px; /* Large gap. */
+  --satis-s10: 40px; /* Largest step. */
+  --satis-r-sm: 6px; /* Skeleton lines. */
+  --satis-r-md: 12px; /* Buttons, inputs, goal and milestone cards. */
+  --satis-r-card: 16px; /* Cards, chart cards and chat bubbles. */
+  --satis-r-lg: 18px; /* Large in-app panels. */
+  --satis-r-xl: 22px; /* The intake panel, and the top corners of bottom sheets. */
+  --satis-r-pill: 999px; /* Badges and chips. */
+  --font-serif: "Literata", Georgia, serif;
+  --font-sys: "LitNum", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  --text-satis-title: 400 24px/1.1 var(--font-serif); /* Screen title, in text-strong. */
+  --text-satis-bignum: 400 25px/1 var(--font-serif); /* Large serif number. Wrap the unit in satis-unit. */
+  --text-satis-card__title: 400 18px/1.3 var(--font-serif); /* Card and milestone titles. */
+  --text-satis-empty__title: 400 19px/1.3 var(--font-serif); /* Empty-state title. */
+  --text-satis-unit: 400 13px/1 var(--font-sys); /* The unit beside a satis-bignum, in text-secondary. */
+  --text-satis-btn--md: 600 14px/1.5 var(--font-sys); /* Button label, default size. */
+  --text-satis-btn--sm: 600 13px/1.5 var(--font-sys); /* Button label, small size. */
+  --text-satis-field__error: 400 13px/1.5 var(--font-sys); /* Input error message, in clay-deep. */
+  --text-satis-field__label: 400 11px/1.5 var(--font-sys); /* Input label, set in capitals. */
+  --text-satis-eyebrow: 700 10px/1.5 var(--font-sys); /* All-caps label, in text-secondary. */
+  --text-satis-badge: 700 10.5px/1.5 var(--font-sys); /* Badge label. */
+}
+.satis-title {
+  font-family: var(--font-serif);
+  font-size: 24px;
+  line-height: 1.1;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.satis-bignum {
+  font-family: var(--font-serif);
+  font-size: 25px;
+  line-height: 1;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.satis-card__title {
+  font-family: var(--font-serif);
+  font-size: 18px;
+  line-height: 1.3;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.satis-empty__title {
+  font-family: var(--font-serif);
+  font-size: 19px;
+  line-height: 1.3;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.satis-unit {
+  font-family: var(--font-sys);
+  font-size: 13px;
+  line-height: 1;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.satis-btn--md {
+  font-family: var(--font-sys);
+  font-size: 14px;
+  line-height: 1.5;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.satis-btn--sm {
+  font-family: var(--font-sys);
+  font-size: 13px;
+  line-height: 1.5;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.satis-field__error {
+  font-family: var(--font-sys);
+  font-size: 13px;
+  line-height: 1.5;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.satis-field__label {
+  font-family: var(--font-sys);
+  font-size: 11px;
+  line-height: 1.5;
+  font-weight: 400;
+  letter-spacing: 1.5px;
+}
+.satis-eyebrow {
+  font-family: var(--font-sys);
+  font-size: 10px;
+  line-height: 1.5;
+  font-weight: 700;
+  letter-spacing: 1.5px;
+}
+.satis-badge {
+  font-family: var(--font-sys);
+  font-size: 10.5px;
+  line-height: 1.5;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+}
+/* Hosted here, not on Google, so the app works offline. LitNum is digits only:
+   it goes in front of the system font to set numbers in Literata. */
+@font-face {
+  font-family: "Literata";
+  src: url("./fonts/literata-latin-400-normal.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Literata";
+  src: url("./fonts/literata-latin-600-normal.woff2") format("woff2");
+  font-weight: 600;
+  font-display: swap;
+}
+@font-face {
+  font-family: "LitNum";
+  src: url("./fonts/literata-latin-400-normal.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+  unicode-range: U+0030-0039, U+002C, U+002E, U+0025, U+003A;
+}
+@font-face {
+  font-family: "LitNum";
+  src: url("./fonts/literata-latin-600-normal.woff2") format("woff2");
+  font-weight: 600;
+  font-display: swap;
+  unicode-range: U+0030-0039, U+002C, U+002E, U+0025, U+003A;
+}

@@ -24,7 +24,7 @@ export default function TrainingCard() {
 
   return (
     <div className="bg-surface-light rounded-xl p-4">
-      <h3 className="font-medium mb-1">Training: last 14 days</h3>
+      <h3 className="mb-1">Training: last 14 days</h3>
       {totals.length > 0 && (
         <p className="text-xs text-text-muted mb-3">
           Past 7 days: {totals.map((t) => `${t.label} ${t.count} (${duration(t.minutes * 60)})`).join(' · ')}

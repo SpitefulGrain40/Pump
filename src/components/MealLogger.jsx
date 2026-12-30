@@ -1,6 +1,6 @@
 import { latestModel, textFromContent } from '../utils/models';
 import { useState, useRef } from 'react';
-import { X, Camera, Image, Loader2, Check, Trash2, Bookmark } from 'lucide-react';
+import { XIcon, CameraIcon, ImageIcon, SpinnerGapIcon, CheckIcon, TrashIcon, BookmarkSimpleIcon } from '@phosphor-icons/react';
 import { useNutritionLogs } from '../hooks/useNutritionLogs';
 import { useSettings } from '../hooks/useSettings';
 import { useFoodLibrary } from '../hooks/useFoodLibrary';
@@ -245,12 +245,12 @@ export default function MealLogger({ onClose }) {
   };
 
   return (
-    <div className="fixed inset-0 bg-black/80 flex items-end sm:items-center justify-center z-50">
-      <div className="bg-surface rounded-t-2xl sm:rounded-2xl w-full max-w-md max-h-[85vh] sm:max-h-[90vh] mb-16 sm:mb-0 flex flex-col">
+    <div className="fixed inset-0 bg-scrim flex items-end sm:items-center justify-center z-[60]">
+      <div className="bg-surface rounded-t-2xl sm:rounded-2xl w-full max-w-md max-h-[85vh] sm:max-h-[90vh] flex flex-col">
 
         <div className="flex items-center justify-between p-4 border-b border-border shrink-0">
-          <h2 className="font-semibold">Log Meal</h2>
-          <button onClick={onClose} className="text-text-muted hover:text-text"><X size={24} /></button>
+          <h2>Log Meal</h2>
+          <button onClick={onClose} className="text-text-muted hover:text-text"><XIcon size={24} /></button>
         </div>
 
         <div className="flex-1 overflow-y-auto p-4 space-y-3">
@@ -265,7 +265,7 @@ export default function MealLogger({ onClose }) {
               onKeyDown={handleDraftKey}
               enterKeyHint="send"
               disabled={estimating}
-              className="flex-1 bg-bg border border-border rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:border-accent disabled:opacity-50"
+              className="flex-1 bg-bg border border-border-strong rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:border-accent disabled:opacity-50"
             />
             <button
               onClick={() => { fileInputRef.current.setAttribute('capture', 'environment'); fileInputRef.current?.click(); }}
@@ -273,7 +273,7 @@ export default function MealLogger({ onClose }) {
               className="w-10 h-10 flex items-center justify-center rounded-lg bg-surface-light text-text-muted hover:text-text disabled:opacity-40 shrink-0"
               title="Photo — barcode, label, or plate"
             >
-              <Camera size={16} />
+              <CameraIcon size={16} />
             </button>
             <button
               onClick={() => { fileInputRef.current.removeAttribute('capture'); fileInputRef.current?.click(); }}
@@ -281,7 +281,7 @@ export default function MealLogger({ onClose }) {
               className="w-10 h-10 flex items-center justify-center rounded-lg bg-surface-light text-text-muted hover:text-text disabled:opacity-40 shrink-0"
               title="Choose from gallery"
             >
-              <Image size={16} />
+              <ImageIcon size={16} />
             </button>
             <button
               onClick={handleEstimate}
@@ -289,8 +289,8 @@ export default function MealLogger({ onClose }) {
               className="w-10 h-10 flex items-center justify-center rounded-lg bg-accent text-bg disabled:opacity-40 shrink-0"
             >
               {estimating
-                ? <Loader2 size={16} className="animate-spin" />
-                : <Check size={16} />}
+                ? <SpinnerGapIcon size={16} className="animate-spin" />
+                : <CheckIcon size={16} />}
             </button>
           </div>
           <input
@@ -320,10 +320,10 @@ export default function MealLogger({ onClose }) {
               {pendingItems.map((item, i) => (
                 <div key={i} className="bg-bg rounded-lg p-3 space-y-2">
                   <div className="flex items-center gap-2">
-                    <Camera size={13} className="text-text-muted shrink-0" />
+                    <CameraIcon size={13} className="text-text-muted shrink-0" />
                     <span className="text-xs text-text-muted flex-1">How much did you have? (optional)</span>
                     <button onClick={() => dismissPending(i)} className="text-text-muted hover:text-danger">
-                      <X size={14} />
+                      <XIcon size={14} />
                     </button>
                   </div>
                   <div className="flex gap-2">
@@ -336,7 +336,7 @@ export default function MealLogger({ onClose }) {
                       enterKeyHint="send"
                       autoFocus={i === 0}
                       disabled={confirmingIndex === i}
-                      className="flex-1 bg-surface border border-border rounded px-2 py-1.5 text-sm focus:outline-none focus:border-accent disabled:opacity-50"
+                      className="flex-1 bg-surface border border-border-strong rounded px-2 py-1.5 text-sm focus:outline-none focus:border-accent disabled:opacity-50"
                     />
                     <button
                       onClick={() => confirmPortion(i)}
@@ -344,8 +344,8 @@ export default function MealLogger({ onClose }) {
                       className="w-8 h-8 flex items-center justify-center rounded-lg bg-accent text-bg disabled:opacity-40 shrink-0"
                     >
                       {confirmingIndex === i
-                        ? <Loader2 size={14} className="animate-spin" />
-                        : <Check size={14} />}
+                        ? <SpinnerGapIcon size={14} className="animate-spin" />
+                        : <CheckIcon size={14} />}
                     </button>
                   </div>
                 </div>
@@ -354,7 +354,7 @@ export default function MealLogger({ onClose }) {
           )}
 
           {error && (
-            <div className="bg-danger/20 text-danger text-sm p-3 rounded-lg">{error}</div>
+            <div className="bg-danger/20 text-text-strong text-sm p-3 rounded-lg">{error}</div>
           )}
 
           {/* Confirmed items */}
@@ -412,13 +412,13 @@ export default function MealLogger({ onClose }) {
                     <div className="col-span-2 flex justify-end gap-1">
                       <button
                         onClick={() => saveItemToLibrary(item, index)}
-                        className={savedFlash === index ? 'text-accent' : 'text-text-muted hover:text-accent'}
+                        className={savedFlash === index ? 'text-success' : 'text-text-muted hover:text-accent'}
                         title="Save to my foods"
                       >
-                        {savedFlash === index ? <Check size={14} /> : <Bookmark size={14} />}
+                        {savedFlash === index ? <CheckIcon size={14} /> : <BookmarkSimpleIcon size={14} />}
                       </button>
                       <button onClick={() => handleRemove(index)} className="text-text-muted hover:text-danger">
-                        <Trash2 size={14} />
+                        <TrashIcon size={14} />
                       </button>
                     </div>
                   </div>
@@ -453,7 +453,7 @@ export default function MealLogger({ onClose }) {
                 onKeyDown={(e) => e.key === 'Enter' && doSaveMeal()}
                 enterKeyHint="done"
                 autoFocus
-                className="flex-1 bg-bg border border-border rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-accent"
+                className="flex-1 bg-bg border border-border-strong rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-accent"
               />
               <button onClick={doSaveMeal} disabled={!mealName.trim()}
                 className="px-3 rounded-lg bg-accent text-bg text-sm disabled:opacity-40">Save</button>

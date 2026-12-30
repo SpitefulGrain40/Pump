@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Check, X, Loader2 } from 'lucide-react';
+import { CheckIcon, XIcon, SpinnerGapIcon } from '@phosphor-icons/react';
 import { scaleFood, parseQuantityWord, round1 } from '../../utils/foodLibrary';
 
 // onEstimateQuantity(description) => Promise<number> — optional AI fallback for
@@ -43,7 +43,7 @@ export default function QuantitySheet({ food, initialQuantity, onConfirm, onCanc
       <div className="flex items-center gap-2">
         <span className="text-sm font-medium flex-1 truncate" title={food.name}>{food.name}</span>
         <span className="text-[10px] uppercase tracking-wide text-text-muted">{food.source}</span>
-        <button onClick={onCancel} className="text-text-muted hover:text-danger"><X size={14} /></button>
+        <button onClick={onCancel} className="text-text-muted hover:text-danger"><XIcon size={14} /></button>
       </div>
       <div className="flex items-center gap-2">
         <input
@@ -52,12 +52,12 @@ export default function QuantitySheet({ food, initialQuantity, onConfirm, onCanc
           onChange={(e) => setQty(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && confirm()}
           enterKeyHint="done"
-          className="w-28 bg-surface border border-border rounded px-2 py-1.5 text-sm focus:outline-none focus:border-accent"
+          className="w-28 bg-surface border border-border-strong rounded px-2 py-1.5 text-sm focus:outline-none focus:border-accent"
         />
         <span className="text-sm text-text-muted flex-1">{unitLabel}</span>
         <button onClick={confirm} disabled={quantity <= 0}
           className="w-8 h-8 flex items-center justify-center rounded-lg bg-accent text-bg disabled:opacity-40 shrink-0">
-          <Check size={14} />
+          <CheckIcon size={14} />
         </button>
       </div>
 
@@ -79,11 +79,11 @@ export default function QuantitySheet({ food, initialQuantity, onConfirm, onCanc
               enterKeyHint="send"
               autoFocus
               disabled={guessing}
-              className="flex-1 bg-surface border border-border rounded px-2 py-1.5 text-sm focus:outline-none focus:border-accent disabled:opacity-50"
+              className="flex-1 bg-surface border border-border-strong rounded px-2 py-1.5 text-sm focus:outline-none focus:border-accent disabled:opacity-50"
             />
             <button onClick={runGuess} disabled={!description.trim() || guessing}
               className="w-8 h-8 flex items-center justify-center rounded-lg bg-accent text-bg disabled:opacity-40 shrink-0">
-              {guessing ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />}
+              {guessing ? <SpinnerGapIcon size={14} className="animate-spin" /> : <CheckIcon size={14} />}
             </button>
           </div>
           {guessError && <div className="text-xs text-danger">{guessError}</div>}

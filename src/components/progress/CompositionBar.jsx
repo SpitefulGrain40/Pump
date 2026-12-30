@@ -1,12 +1,13 @@
 import { useState } from 'react';
+import { PALETTE, METRIC_COLORS, TARGET_COLOR } from '../../utils/palette';
 
 // A+B hybrid composition card:
 //  - stacked lean/fat mass bar (part-to-whole), tap a segment for exact figures
 //  - slim body-fat-vs-goal meter underneath (single ratio against target)
 // Replaces the old two-arc donut, which double-displayed body fat.
-const LEAN_COLOR = '#22c55e';
-const FAT_COLOR = '#f59e0b';
-const BF_COLOR = '#60a5fa';
+const LEAN_COLOR = METRIC_COLORS.leanmass;
+const FAT_COLOR = METRIC_COLORS.bodyfat;
+const BF_COLOR = METRIC_COLORS.bodyfat;
 
 const clamp = (v) => Math.max(0, Math.min(100, v));
 
@@ -74,7 +75,7 @@ export default function CompositionBar({
               type="button"
               onClick={() => setTapped('lean')}
               className="flex items-center pl-2.5 text-xs font-medium"
-              style={{ width: `${leanPct}%`, background: LEAN_COLOR, color: '#052e16' }}
+              style={{ width: `${leanPct}%`, background: LEAN_COLOR, color: PALETTE.page }}
             >
               Lean
             </button>
@@ -82,7 +83,7 @@ export default function CompositionBar({
               type="button"
               onClick={() => setTapped('fat')}
               className="flex items-center justify-center text-xs font-medium"
-              style={{ width: `${100 - leanPct}%`, background: FAT_COLOR, color: '#451a03' }}
+              style={{ width: `${100 - leanPct}%`, background: FAT_COLOR, color: PALETTE.page }}
             >
               Fat
             </button>
@@ -120,14 +121,14 @@ export default function CompositionBar({
               <span style={{ color: LEAN_COLOR }}>{fatToLose.toFixed(1)} kg fat to lose</span>
             )}
           </div>
-          <div className="relative h-2 rounded-full" style={{ background: '#2a2a2a' }}>
+          <div className="relative h-2 rounded-full" style={{ background: PALETTE.border }}>
             <div
               className="absolute left-0 top-0 bottom-0 rounded-full"
               style={{ width: `${meter.fillPct}%`, background: BF_COLOR }}
             />
             <div
               className="absolute -top-1 -bottom-1 w-0.5"
-              style={{ left: `${meter.goalPct}%`, background: '#fff' }}
+              style={{ left: `${meter.goalPct}%`, background: TARGET_COLOR }}
               title={`Goal ${bodyFatGoal}%`}
             />
           </div>

@@ -1,8 +1,8 @@
 import { useState, useEffect } from 'react';
 import {
-  ChevronLeft, ChevronRight, Dumbbell, Coffee, Bike, Flame,
-  Footprints, X, Edit3, Trash2, Clock, Target, Moon, CheckCircle2, Circle, Sparkles, Bell, Play
-} from 'lucide-react';
+  CaretLeftIcon, CaretRightIcon, BarbellIcon, CoffeeIcon, BicycleIcon, FlameIcon,
+  FootprintsIcon, XIcon, PencilSimpleLineIcon, TrashIcon, ClockIcon, TargetIcon, MoonIcon, CheckCircleIcon, CircleIcon, SparkleIcon, BellIcon, PlayIcon
+} from '@phosphor-icons/react';
 import { useWorkoutSchedule, useWorkoutTemplates } from '../hooks/useWorkoutLogs';
 import { useUserProfile } from '../hooks/useUserProfile';
 import { resolveDaySchedule, hasCycleTemplate } from '../utils/schedule';
@@ -11,21 +11,21 @@ import { format, addDays, startOfWeek, isToday, parseISO, getDay, differenceInDa
 import WorkoutLogger from './WorkoutLogger';
 
 const ACTIVITY_CONFIG = {
-  push: { label: 'Push', icon: Dumbbell, color: 'bg-info/20 text-info', emoji: '💪' },
-  pull: { label: 'Pull', icon: Dumbbell, color: 'bg-accent/20 text-accent', emoji: '💪' },
-  legs: { label: 'Legs', icon: Dumbbell, color: 'bg-warning/20 text-warning', emoji: '🦵' },
-  power: { label: 'Power', icon: Dumbbell, color: 'bg-danger/20 text-danger', emoji: '⚡' },
-  strength: { label: 'Strength', icon: Dumbbell, color: 'bg-purple-500/20 text-purple-400', emoji: '💪' },
-  bike: { label: 'Bike', icon: Bike, color: 'bg-cyan-500/20 text-cyan-400', emoji: '🚴' },
-  bikesprints: { label: 'Sprints', icon: Bike, color: 'bg-cyan-500/20 text-cyan-400', emoji: '🚴' },
-  hiit: { label: 'HIIT', icon: Flame, color: 'bg-orange-500/20 text-orange-400', emoji: '🔥' },
-  skate: { label: 'Skate', icon: Footprints, color: 'bg-pink-500/20 text-pink-400', emoji: '🛹' },
-  ride: { label: 'Big Ride', icon: Bike, color: 'bg-emerald-500/20 text-emerald-400', emoji: '🚴' },
-  rest: { label: 'Rest', icon: Coffee, color: 'bg-surface-light text-text-muted', emoji: '☕' },
-  active: { label: 'Active', icon: Footprints, color: 'bg-surface-light text-text-muted', emoji: '🚶' },
-  yoga: { label: 'Yoga', icon: Footprints, color: 'bg-teal-500/20 text-teal-400', emoji: '🧘' },
-  core: { label: 'Core', icon: Dumbbell, color: 'bg-orange-500/20 text-orange-400', emoji: '🔥' },
-  family: { label: 'Family', icon: Coffee, color: 'bg-rose-500/20 text-rose-400', emoji: '👨‍👧' },
+  push: { label: 'Push', icon: BarbellIcon, color: 'bg-forest text-accent', emoji: '💪' },
+  pull: { label: 'Pull', icon: BarbellIcon, color: 'bg-forest text-accent', emoji: '💪' },
+  legs: { label: 'Legs', icon: BarbellIcon, color: 'bg-warm text-warning', emoji: '🦵' },
+  power: { label: 'Power', icon: BarbellIcon, color: 'bg-forest text-accent', emoji: '⚡' },
+  strength: { label: 'Strength', icon: BarbellIcon, color: 'bg-forest text-accent', emoji: '💪' },
+  bike: { label: 'Bike', icon: BicycleIcon, color: 'bg-cool text-info', emoji: '🚴' },
+  bikesprints: { label: 'Sprints', icon: BicycleIcon, color: 'bg-cool text-info', emoji: '🚴' },
+  hiit: { label: 'HIIT', icon: FlameIcon, color: 'bg-warm text-warning', emoji: '🔥' },
+  skate: { label: 'Skate', icon: FootprintsIcon, color: 'bg-cool text-info', emoji: '🛹' },
+  ride: { label: 'Big Ride', icon: BicycleIcon, color: 'bg-cool text-info', emoji: '🚴' },
+  rest: { label: 'Rest', icon: CoffeeIcon, color: 'bg-rest text-text-muted', emoji: '☕' },
+  active: { label: 'Active', icon: FootprintsIcon, color: 'bg-rest text-text-muted', emoji: '🚶' },
+  yoga: { label: 'Yoga', icon: FootprintsIcon, color: 'bg-rest text-text-muted', emoji: '🧘' },
+  core: { label: 'Core', icon: BarbellIcon, color: 'bg-warm text-warning', emoji: '🔥' },
+  family: { label: 'Family', icon: CoffeeIcon, color: 'bg-surface-light text-text', emoji: '👨‍👧' },
 };
 
 // Custom types like push_b, pull_a, legs_b inherit config from their base type (push, pull, legs)
@@ -248,10 +248,10 @@ export default function Schedule({ onNavigate, onOpenCoach }) {
     const sp = profile.schedulePattern;
     const isOnPhase = phase && sp?.labels && sp.labels.indexOf(phase) === 0;
     const phaseColor = phase
-      ? (isOnPhase ? 'bg-green-900/40' : 'bg-surface')
+      ? (isOnPhase ? 'bg-forest' : 'bg-surface')
       : '';
     const phaseDotColor = phase
-      ? (isOnPhase ? 'bg-green-400' : 'bg-zinc-500')
+      ? (isOnPhase ? 'bg-accent' : 'bg-off')
       : '';
     const tileBase = phase ? phaseColor : display.color;
     const todayRing = dayIsToday ? 'ring-2 ring-accent' : '';
@@ -264,7 +264,7 @@ export default function Schedule({ onNavigate, onOpenCoach }) {
       >
         {allDone && (
           <div className="absolute top-1 right-1">
-            <CheckCircle2 size={10} className="text-accent" />
+            <CheckCircleIcon size={10} className="text-success" />
           </div>
         )}
         {phase && !allDone && (
@@ -279,8 +279,8 @@ export default function Schedule({ onNavigate, onOpenCoach }) {
         )}
         {hasEvening && (
           <div className="flex justify-center mt-0.5">
-            <div className={`w-1 h-1 rounded-full mx-0.5 ${lunchDone ? 'bg-accent' : 'bg-current'}`} />
-            <div className={`w-1 h-1 rounded-full mx-0.5 ${eveningDone ? 'bg-accent' : 'bg-current'}`} />
+            <div className={`w-1 h-1 rounded-full mx-0.5 ${lunchDone ? 'bg-success' : 'bg-current'}`} />
+            <div className={`w-1 h-1 rounded-full mx-0.5 ${eveningDone ? 'bg-success' : 'bg-current'}`} />
           </div>
         )}
       </button>
@@ -343,7 +343,7 @@ export default function Schedule({ onNavigate, onOpenCoach }) {
         {template.evening && (
           <div className="mt-3 pt-3 border-t border-border">
             <div className="text-xs text-text-muted mb-2 flex items-center gap-1">
-              <Moon size={12} /> Evening: {template.evening.name} ({template.evening.duration}m)
+              <MoonIcon size={12} /> Evening: {template.evening.name} ({template.evening.duration}m)
             </div>
             {Array.isArray(template.evening.exercises) && template.evening.exercises[0]?.name ? (
               <div className="bg-surface-light rounded-lg overflow-hidden">
@@ -376,7 +376,7 @@ export default function Schedule({ onNavigate, onOpenCoach }) {
       {showPlanningBanner && (
         <div className="mb-4 p-4 bg-accent/10 border border-accent/30 rounded-xl">
           <div className="flex items-start gap-3">
-            <Sparkles className="text-accent mt-0.5 flex-shrink-0" size={20} />
+            <SparkleIcon className="text-accent mt-0.5 flex-shrink-0" size={20} />
             <div className="flex-1">
               <p className="font-medium">Next week isn't planned yet</p>
               <p className="text-sm text-text-muted mt-1">
@@ -384,7 +384,7 @@ export default function Schedule({ onNavigate, onOpenCoach }) {
               </p>
             </div>
             <button onClick={handleDismissBanner} className="text-text-muted p-1">
-              <X size={18} />
+              <XIcon size={18} />
             </button>
           </div>
           <div className="flex gap-2 mt-3">
@@ -392,14 +392,14 @@ export default function Schedule({ onNavigate, onOpenCoach }) {
               onClick={handleAskCoach}
               className="flex-1 py-2 bg-accent text-bg rounded-lg font-medium flex items-center justify-center gap-2"
             >
-              <Sparkles size={16} />
+              <SparkleIcon size={16} />
               Ask Coach
             </button>
             <button
               onClick={handleSnooze}
               className="px-4 py-2 bg-surface rounded-lg text-text-muted flex items-center gap-2"
             >
-              <Bell size={16} />
+              <BellIcon size={16} />
               24h
             </button>
           </div>
@@ -408,7 +408,7 @@ export default function Schedule({ onNavigate, onOpenCoach }) {
 
       <div className="flex items-center justify-between mb-6">
         <div>
-          <h1 className="text-xl font-bold">Schedule</h1>
+          <h1 className="text-xl">Schedule</h1>
           <p className="text-sm text-text-muted">
             {showCycleLabel ? `${getWeekTypeForDate(new Date())} · ` : ''}{profile.name ? `${profile.name.split(' ')[0]}'s` : 'Your'} plan
             {profile.schedulePattern?.description ? ` · ${profile.schedulePattern.description}` : ''}
@@ -419,19 +419,19 @@ export default function Schedule({ onNavigate, onOpenCoach }) {
       {/* Week navigation */}
       <div className="flex items-center justify-between mb-4">
         <button onClick={handlePrevWeek} className="p-2 bg-surface rounded-lg">
-          <ChevronLeft size={20} />
+          <CaretLeftIcon size={20} />
         </button>
         <span className="font-medium">
           {format(startDate, 'MMM d')} - {format(addDays(startDate, 13), 'MMM d, yyyy')}
         </span>
         <button onClick={handleNextWeek} className="p-2 bg-surface rounded-lg">
-          <ChevronRight size={20} />
+          <CaretRightIcon size={20} />
         </button>
       </div>
 
       {/* Week 1 */}
       <div className="mb-4">
-        <h3 className="text-sm text-text-muted mb-2 font-medium">
+        <h3 className="text-sm text-text-muted mb-2">
           {showCycleLabel ? firstWeekType : 'This week'}{isFirstWeekCurrent ? ' (Current)' : ''}
         </h3>
         <div className="grid grid-cols-7 gap-1">
@@ -441,7 +441,7 @@ export default function Schedule({ onNavigate, onOpenCoach }) {
 
       {/* Week 2 */}
       <div className="mb-6">
-        <h3 className="text-sm text-text-muted mb-2 font-medium">
+        <h3 className="text-sm text-text-muted mb-2">
           {showCycleLabel ? secondWeekType : 'Next week'}{isSecondWeekCurrent ? ' (Current)' : ''}
         </h3>
         <div className="grid grid-cols-7 gap-1">
@@ -451,7 +451,7 @@ export default function Schedule({ onNavigate, onOpenCoach }) {
 
       {/* Legend */}
       <div className="bg-surface rounded-xl p-4">
-        <h3 className="text-sm font-medium mb-3">Activity Types</h3>
+        <h3 className="text-sm mb-3">Activity Types</h3>
         <div className="grid grid-cols-4 gap-2 text-xs">
           {Object.entries(ACTIVITY_CONFIG).slice(0, 8).map(([key, config]) => (
             <div key={key} className="flex items-center gap-1">
@@ -464,12 +464,12 @@ export default function Schedule({ onNavigate, onOpenCoach }) {
 
       {/* Day Detail Modal */}
       {showDayDetail && selectedDay && (
-        <div className="fixed inset-0 bg-black/80 flex items-end justify-center z-50">
+        <div className="fixed inset-0 bg-scrim flex items-end justify-center z-[60]">
           <div className="bg-surface rounded-t-2xl w-full max-w-md max-h-[85vh] overflow-y-auto">
             {/* Header */}
             <div className="sticky top-0 bg-surface p-4 border-b border-border flex items-center justify-between">
               <div>
-                <h3 className="font-semibold">
+                <h3>
                   {format(parseISO(selectedDay.date), 'EEEE, MMM d')}
                 </h3>
                 <p className="text-xs text-text-muted">
@@ -477,7 +477,7 @@ export default function Schedule({ onNavigate, onOpenCoach }) {
                 </p>
               </div>
               <button onClick={() => setShowDayDetail(false)} className="p-2">
-                <X size={20} />
+                <XIcon size={20} />
               </button>
             </div>
 
@@ -486,17 +486,17 @@ export default function Schedule({ onNavigate, onOpenCoach }) {
                 <>
                   {/* Lunch Session */}
                   {editData?.lunch && (
-                    <div className={`bg-bg rounded-lg p-3 ${isCompleted(selectedDay.date, 'lunch') ? 'border-2 border-accent' : ''}`}>
+                    <div className={`bg-bg rounded-lg p-3 ${isCompleted(selectedDay.date, 'lunch') ? 'border-2 border-success' : ''}`}>
                       <div className="flex items-center justify-between mb-1">
                         <div className="flex items-center gap-2">
-                          <Clock size={14} className="text-text-muted" />
+                          <ClockIcon size={14} className="text-text-muted" />
                           <span className="text-xs text-text-muted">Lunch Session</span>
                         </div>
                         <button
                           onClick={() => toggleComplete(selectedDay.date, 'lunch')}
-                          className={`p-1 rounded ${isCompleted(selectedDay.date, 'lunch') ? 'text-accent' : 'text-text-muted'}`}
+                          className={`p-1 rounded ${isCompleted(selectedDay.date, 'lunch') ? 'text-success' : 'text-text-muted'}`}
                         >
-                          {isCompleted(selectedDay.date, 'lunch') ? <CheckCircle2 size={20} /> : <Circle size={20} />}
+                          {isCompleted(selectedDay.date, 'lunch') ? <CheckCircleIcon size={20} /> : <CircleIcon size={20} />}
                         </button>
                       </div>
                       <div className={`font-medium flex items-center gap-2 ${isCompleted(selectedDay.date, 'lunch') ? 'line-through opacity-60' : ''}`}>
@@ -510,9 +510,9 @@ export default function Schedule({ onNavigate, onOpenCoach }) {
                       {hasExercises(editData.lunch.type) && !isCompleted(selectedDay.date, 'lunch') && (
                         <button
                           onClick={() => handleStartWorkout(editData.lunch, 'lunch')}
-                          className="mt-3 w-full py-2 bg-info text-white rounded-lg font-medium flex items-center justify-center gap-2"
+                          className="mt-3 w-full py-2 bg-info text-bg rounded-lg font-medium flex items-center justify-center gap-2"
                         >
-                          <Play size={16} />
+                          <PlayIcon size={16} />
                           Start Workout
                         </button>
                       )}
@@ -521,17 +521,17 @@ export default function Schedule({ onNavigate, onOpenCoach }) {
 
                   {/* Evening Session */}
                   {editData?.evening && (
-                    <div className={`bg-bg rounded-lg p-3 ${isCompleted(selectedDay.date, 'evening') ? 'border-2 border-accent' : ''}`}>
+                    <div className={`bg-bg rounded-lg p-3 ${isCompleted(selectedDay.date, 'evening') ? 'border-2 border-success' : ''}`}>
                       <div className="flex items-center justify-between mb-1">
                         <div className="flex items-center gap-2">
-                          <Moon size={14} className="text-text-muted" />
+                          <MoonIcon size={14} className="text-text-muted" />
                           <span className="text-xs text-text-muted">Evening Session</span>
                         </div>
                         <button
                           onClick={() => toggleComplete(selectedDay.date, 'evening')}
-                          className={`p-1 rounded ${isCompleted(selectedDay.date, 'evening') ? 'text-accent' : 'text-text-muted'}`}
+                          className={`p-1 rounded ${isCompleted(selectedDay.date, 'evening') ? 'text-success' : 'text-text-muted'}`}
                         >
-                          {isCompleted(selectedDay.date, 'evening') ? <CheckCircle2 size={20} /> : <Circle size={20} />}
+                          {isCompleted(selectedDay.date, 'evening') ? <CheckCircleIcon size={20} /> : <CircleIcon size={20} />}
                         </button>
                       </div>
                       <div className={`font-medium flex items-center gap-2 ${isCompleted(selectedDay.date, 'evening') ? 'line-through opacity-60' : ''}`}>
@@ -549,7 +549,7 @@ export default function Schedule({ onNavigate, onOpenCoach }) {
                     {editData?.calories && (
                       <div className="flex-1 bg-bg rounded-lg p-3">
                         <div className="flex items-center gap-2 mb-1">
-                          <Target size={14} className="text-accent" />
+                          <TargetIcon size={14} className="text-accent" />
                           <span className="text-xs text-text-muted">Calories</span>
                         </div>
                         <div className="font-bold text-lg">{editData.calories}</div>
@@ -583,15 +583,15 @@ export default function Schedule({ onNavigate, onOpenCoach }) {
                       onClick={() => setEditMode(true)}
                       className="flex-1 py-3 bg-accent text-bg rounded-lg font-medium flex items-center justify-center gap-2"
                     >
-                      <Edit3 size={18} />
+                      <PencilSimpleLineIcon size={18} />
                       Edit
                     </button>
                     {(editData?.type || editData?.lunch || editData?.evening) && (
                       <button
                         onClick={handleClearDay}
-                        className="py-3 px-4 bg-danger/20 text-danger rounded-lg"
+                        className="py-3 px-4 border border-danger text-danger rounded-lg"
                       >
-                        <Trash2 size={18} />
+                        <TrashIcon size={18} />
                       </button>
                     )}
                   </div>
@@ -607,7 +607,7 @@ export default function Schedule({ onNavigate, onOpenCoach }) {
                         ...prev,
                         lunch: e.target.value ? { ...prev?.lunch, type: e.target.value } : undefined
                       }))}
-                      className="w-full bg-bg border border-border rounded-lg px-3 py-2 text-sm"
+                      className="w-full bg-bg border border-border-strong rounded-lg px-3 py-2 text-sm"
                     >
                       <option value="">No session</option>
                       <optgroup label="Gym">
@@ -635,7 +635,7 @@ export default function Schedule({ onNavigate, onOpenCoach }) {
                           ...prev,
                           lunch: { ...prev.lunch, notes: e.target.value }
                         }))}
-                        className="w-full mt-2 bg-bg border border-border rounded-lg px-3 py-2 text-sm"
+                        className="w-full mt-2 bg-bg border border-border-strong rounded-lg px-3 py-2 text-sm"
                       />
                     )}
                   </div>
@@ -649,7 +649,7 @@ export default function Schedule({ onNavigate, onOpenCoach }) {
                         ...prev,
                         evening: e.target.value ? { ...prev?.evening, type: e.target.value } : undefined
                       }))}
-                      className="w-full bg-bg border border-border rounded-lg px-3 py-2 text-sm"
+                      className="w-full bg-bg border border-border-strong rounded-lg px-3 py-2 text-sm"
                     >
                       <option value="">No session</option>
                       <option value="skate">🛹 Skate</option>
@@ -668,7 +668,7 @@ export default function Schedule({ onNavigate, onOpenCoach }) {
                           ...prev,
                           evening: { ...prev.evening, notes: e.target.value }
                         }))}
-                        className="w-full mt-2 bg-bg border border-border rounded-lg px-3 py-2 text-sm"
+                        className="w-full mt-2 bg-bg border border-border-strong rounded-lg px-3 py-2 text-sm"
                       />
                     )}
                   </div>
@@ -684,7 +684,7 @@ export default function Schedule({ onNavigate, onOpenCoach }) {
                         ...prev,
                         calories: e.target.value ? parseInt(e.target.value) : undefined
                       }))}
-                      className="w-full bg-bg border border-border rounded-lg px-3 py-2 text-sm"
+                      className="w-full bg-bg border border-border-strong rounded-lg px-3 py-2 text-sm"
                     />
                   </div>
 
@@ -696,7 +696,7 @@ export default function Schedule({ onNavigate, onOpenCoach }) {
                       value={editData?.notes || ''}
                       onChange={(e) => setEditData(prev => ({ ...prev, notes: e.target.value }))}
                       rows={2}
-                      className="w-full bg-bg border border-border rounded-lg px-3 py-2 text-sm resize-none"
+                      className="w-full bg-bg border border-border-strong rounded-lg px-3 py-2 text-sm resize-none"
                     />
                   </div>
 

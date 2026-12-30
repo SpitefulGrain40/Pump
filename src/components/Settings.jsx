@@ -1,8 +1,8 @@
 import { useState, useRef } from 'react';
 import {
-  User, Bot, Database, Info, ChevronRight, Check, Loader2,
-  Download, Upload, Trash2, ExternalLink, Eye, EyeOff, Activity, Bell
-} from 'lucide-react';
+  UserIcon, RobotIcon, DatabaseIcon, InfoIcon, CaretRightIcon, CheckIcon, SpinnerGapIcon,
+  DownloadSimpleIcon, UploadSimpleIcon, TrashIcon, ArrowSquareOutIcon, EyeIcon, EyeSlashIcon, PulseIcon, BellIcon
+} from '@phosphor-icons/react';
 import ReminderSettings from './ReminderSettings';
 import GarminSettings from './garmin/GarminSettings';
 import { useSettings, useBackup } from '../hooks/useSettings';
@@ -101,11 +101,11 @@ export default function Settings() {
 
   return (
     <div className="p-4 space-y-4">
-      <h1 className="text-xl font-bold mb-6">Settings</h1>
+      <h1 className="text-xl mb-6">Settings</h1>
 
       {/* Profile Section */}
       <Section
-        icon={User}
+        icon={UserIcon}
         title="Profile"
         description="Your goals and targets"
         isOpen={activeSection === 'profile'}
@@ -126,7 +126,7 @@ export default function Settings() {
               <select
                 value={profile.gender}
                 onChange={(e) => updateProfile({ gender: e.target.value })}
-                className="w-full bg-surface border border-border rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-accent"
+                className="w-full bg-surface border border-border-strong rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-accent"
               >
                 <option value="male">Male</option>
                 <option value="female">Female</option>
@@ -330,7 +330,7 @@ export default function Settings() {
               value={profile.physicalNotes}
               onChange={(e) => updateProfile({ physicalNotes: e.target.value })}
               placeholder="e.g. Bad knees, lower back pain..."
-              className="w-full bg-surface border border-border rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-accent resize-none"
+              className="w-full bg-surface border border-border-strong rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-accent resize-none"
               rows={2}
             />
           </div>
@@ -339,7 +339,7 @@ export default function Settings() {
 
       {/* Reminders Section */}
       <Section
-        icon={Bell}
+        icon={BellIcon}
         title="Food reminders"
         description="A nudge to log your meals"
         isOpen={activeSection === 'reminders'}
@@ -350,7 +350,7 @@ export default function Settings() {
 
       {/* Garmin Section */}
       <Section
-        icon={Activity}
+        icon={PulseIcon}
         title="Garmin"
         description="Calories burned and workouts from your watch"
         isOpen={activeSection === 'garmin'}
@@ -361,7 +361,7 @@ export default function Settings() {
 
       {/* AI Provider Section */}
       <Section
-        icon={Bot}
+        icon={RobotIcon}
         title="AI Provider"
         description={aiSettings.provider === 'cli' ? 'CLI (local dev)' : aiSettings.provider === 'openrouter' ? 'OpenRouter' : 'Anthropic Direct'}
         isOpen={activeSection === 'ai'}
@@ -422,14 +422,14 @@ export default function Settings() {
                   value={getActiveApiKey()}
                   onChange={(e) => setActiveApiKey(e.target.value)}
                   placeholder={`Enter ${aiSettings.provider === 'openrouter' ? 'OpenRouter' : 'Anthropic'} API key`}
-                  className="w-full bg-surface border border-border rounded-lg px-3 py-2 pr-10 text-sm focus:outline-none focus:border-accent"
+                  className="w-full bg-surface border border-border-strong rounded-lg px-3 py-2 pr-10 text-sm focus:outline-none focus:border-accent"
                 />
                 <button
                   type="button"
                   onClick={() => setShowApiKey(!showApiKey)}
                   className="absolute right-2 top-1/2 -translate-y-1/2 text-text-muted"
                 >
-                  {showApiKey ? <EyeOff size={18} /> : <Eye size={18} />}
+                  {showApiKey ? <EyeSlashIcon size={18} /> : <EyeIcon size={18} />}
                 </button>
               </div>
             </div>
@@ -448,7 +448,7 @@ export default function Settings() {
                   updateAISettings({ anthropicModel: e.target.value });
                 }
               }}
-              className="w-full bg-surface border border-border rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-accent"
+              className="w-full bg-surface border border-border-strong rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-accent"
             >
               {aiSettings.provider === 'openrouter' ? (
                 <>
@@ -474,16 +474,16 @@ export default function Settings() {
             className="w-full py-2 bg-surface rounded-lg text-sm font-medium flex items-center justify-center gap-2 disabled:opacity-50"
           >
             {isTesting ? (
-              <Loader2 size={18} className="animate-spin" />
+              <SpinnerGapIcon size={18} className="animate-spin" />
             ) : (
-              <Check size={18} />
+              <CheckIcon size={18} />
             )}
             Test Connection
           </button>
 
           {testResult && (
             <div className={`p-3 rounded-lg text-sm ${
-              testResult.success ? 'bg-accent/20 text-accent' : 'bg-danger/20 text-danger'
+              testResult.success ? 'bg-success/20 text-success' : 'bg-danger/20 text-text-strong'
             }`}>
               {testResult.success
                 ? `✓ Connected (${testResult.latency}ms)`
@@ -501,7 +501,7 @@ export default function Settings() {
               rel="noopener noreferrer"
               className="flex items-center gap-2 text-sm text-accent"
             >
-              <ExternalLink size={14} />
+              <ArrowSquareOutIcon size={14} />
               Get {aiSettings.provider === 'openrouter' ? 'OpenRouter' : 'Anthropic'} API Key
             </a>
           </div>
@@ -510,7 +510,7 @@ export default function Settings() {
 
       {/* Data Section */}
       <Section
-        icon={Database}
+        icon={DatabaseIcon}
         title="Data"
         description="Backup and restore"
         isOpen={activeSection === 'data'}
@@ -521,7 +521,7 @@ export default function Settings() {
             onClick={exportData}
             className="w-full py-3 bg-surface rounded-lg text-sm font-medium flex items-center justify-center gap-2"
           >
-            <Download size={18} />
+            <DownloadSimpleIcon size={18} />
             Export Backup
           </button>
 
@@ -529,7 +529,7 @@ export default function Settings() {
             onClick={() => fileInputRef.current?.click()}
             className="w-full py-3 bg-surface rounded-lg text-sm font-medium flex items-center justify-center gap-2"
           >
-            <Upload size={18} />
+            <UploadSimpleIcon size={18} />
             Import Backup
           </button>
           <input
@@ -544,9 +544,9 @@ export default function Settings() {
             {!showClearConfirm ? (
               <button
                 onClick={() => setShowClearConfirm(true)}
-                className="w-full py-3 bg-danger/20 text-danger rounded-lg text-sm font-medium flex items-center justify-center gap-2"
+                className="w-full py-3 border border-danger text-danger rounded-lg text-sm font-medium flex items-center justify-center gap-2"
               >
-                <Trash2 size={18} />
+                <TrashIcon size={18} />
                 Clear All Data
               </button>
             ) : (
@@ -561,7 +561,7 @@ export default function Settings() {
                   </button>
                   <button
                     onClick={handleClearData}
-                    className="flex-1 py-2 bg-danger text-white rounded-lg text-sm font-medium"
+                    className="flex-1 py-2 bg-danger text-bg rounded-lg text-sm font-medium"
                   >
                     Delete Everything
                   </button>
@@ -574,14 +574,14 @@ export default function Settings() {
 
       {/* About Section */}
       <Section
-        icon={Info}
+        icon={InfoIcon}
         title="About"
-        description="Pump v1.0"
+        description="Satis v1.0"
         isOpen={activeSection === 'about'}
         onToggle={() => setActiveSection(activeSection === 'about' ? null : 'about')}
       >
         <div className="p-4 bg-bg rounded-lg text-sm text-text-muted space-y-2">
-          <p><strong className="text-text">Pump</strong> - AI-Powered Fitness Coach</p>
+          <p><strong className="text-text">Satis</strong> - AI-Powered Fitness Coach</p>
           <p>Version 1.0.0</p>
           <p>Built with React, Tailwind CSS, and Claude AI.</p>
           <p className="pt-2 border-t border-border">
@@ -607,7 +607,7 @@ function Section({ icon: Icon, title, description, isOpen, onToggle, children })
           <div className="font-medium">{title}</div>
           <div className="text-sm text-text-muted">{description}</div>
         </div>
-        <ChevronRight
+        <CaretRightIcon
           size={20}
           className={`text-text-muted transition-transform ${isOpen ? 'rotate-90' : ''}`}
         />
@@ -625,7 +625,7 @@ function Field({ label, type, value, onChange }) {
         type={type}
         value={value ?? ''}
         onChange={(e) => onChange(e.target.value)}
-        className="w-full bg-surface border border-border rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-accent"
+        className="w-full bg-surface border border-border-strong rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-accent"
       />
     </div>
   );

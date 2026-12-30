@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Flame, Beef, ChevronLeft, ChevronRight, Trash2, Plus } from 'lucide-react';
+import { FlameIcon, BowlFoodIcon, CaretLeftIcon, CaretRightIcon, TrashIcon, PlusIcon } from '@phosphor-icons/react';
 import { useNutritionLogs } from '../hooks/useNutritionLogs';
 import { useUserProfile } from '../hooks/useUserProfile';
 import { useWorkoutSchedule } from '../hooks/useWorkoutLogs';
@@ -39,7 +39,7 @@ export default function Nutrition() {
 
     if (!targetMin) return 'text-text';
     if (calories < targetMin) return 'text-info';
-    if (calories <= targetMax) return 'text-accent';
+    if (calories <= targetMax) return 'text-success';
     return 'text-danger';
   };
 
@@ -47,7 +47,7 @@ export default function Nutrition() {
     // Use day-specific target for color calculation
     const targetMin = daySchedule?.protein || profile.proteinTarget?.min;
     if (!targetMin) return 'text-text';
-    if (protein >= targetMin) return 'text-accent';
+    if (protein >= targetMin) return 'text-success';
     if (protein >= targetMin * 0.8) return 'text-warning';
     return 'text-text-muted';
   };
@@ -57,14 +57,14 @@ export default function Nutrition() {
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-xl font-bold">Nutrition</h1>
+          <h1 className="text-xl">Nutrition</h1>
           <p className="text-sm text-text-muted">Track your meals</p>
         </div>
         <button
           onClick={() => setShowMealLogger(true)}
           className="flex items-center gap-2 bg-accent text-bg px-4 py-2 rounded-lg font-medium"
         >
-          <Plus size={18} />
+          <PlusIcon size={18} />
           Log Meal
         </button>
       </div>
@@ -72,7 +72,7 @@ export default function Nutrition() {
       {/* Date Navigation */}
       <div className="flex items-center justify-between bg-surface rounded-xl p-3">
         <button onClick={handlePrevDay} className="p-2">
-          <ChevronLeft size={20} />
+          <CaretLeftIcon size={20} />
         </button>
         <button onClick={handleToday} className="text-center">
           <div className="font-medium">
@@ -81,7 +81,7 @@ export default function Nutrition() {
           <div className="text-sm text-text-muted">{format(selectedDate, 'MMM d, yyyy')}</div>
         </button>
         <button onClick={handleNextDay} className="p-2">
-          <ChevronRight size={20} />
+          <CaretRightIcon size={20} />
         </button>
       </div>
 
@@ -89,10 +89,10 @@ export default function Nutrition() {
       <div className="grid grid-cols-2 gap-3">
         <div className="bg-surface rounded-xl p-4">
           <div className="flex items-center gap-2 mb-2">
-            <Flame size={18} className="text-warning" />
+            <FlameIcon size={18} className="text-warning" />
             <span className="text-sm text-text-muted">Calories</span>
           </div>
-          <div className={`text-2xl font-bold ${getCalorieColor(dayTotals.calories)}`}>
+          <div className={`text-2xl font-serif ${getCalorieColor(dayTotals.calories)}`}>
             {dayTotals.calories}
           </div>
           <div className="text-xs text-text-muted">/ {calorieTarget} kcal</div>
@@ -109,16 +109,16 @@ export default function Nutrition() {
 
         <div className="bg-surface rounded-xl p-4">
           <div className="flex items-center gap-2 mb-2">
-            <Beef size={18} className="text-accent" />
+            <BowlFoodIcon size={18} className="text-clay" />
             <span className="text-sm text-text-muted">Protein</span>
           </div>
-          <div className={`text-2xl font-bold ${getProteinColor(dayTotals.protein)}`}>
+          <div className={`text-2xl font-serif ${getProteinColor(dayTotals.protein)}`}>
             {dayTotals.protein}g
           </div>
           <div className="text-xs text-text-muted">/ {proteinTarget}g</div>
           <div className="w-full bg-border rounded-full h-1.5 mt-2">
             <div
-              className="bg-accent h-1.5 rounded-full transition-all"
+              className="bg-clay h-1.5 rounded-full transition-all"
               style={{ width: `${Math.min((dayTotals.protein / proteinTarget) * 100, 100)}%` }}
             />
           </div>
@@ -128,7 +128,7 @@ export default function Nutrition() {
       {/* Weekly Average */}
       {weeklyAvg.daysTracked > 0 && (
         <div className="bg-surface rounded-xl p-4">
-          <h3 className="text-sm font-medium mb-2">7-Day Average</h3>
+          <h3 className="text-sm mb-2">7-Day Average</h3>
           <div className="flex justify-between text-sm">
             <div>
               <span className="text-text-muted">Calories: </span>
@@ -147,7 +147,7 @@ export default function Nutrition() {
 
       {/* Meals List */}
       <div className="bg-surface rounded-xl p-4">
-        <h3 className="font-medium mb-3">
+        <h3 className="mb-3">
           {isToday(selectedDate) ? "Today's" : format(selectedDate, 'MMM d')} Meals
         </h3>
         {dayMeals.length > 0 ? (
@@ -180,7 +180,7 @@ export default function Nutrition() {
                     onClick={() => removeMeal(meal.id)}
                     className="p-2 text-text-muted hover:text-danger ml-2"
                   >
-                    <Trash2 size={16} />
+                    <TrashIcon size={16} />
                   </button>
                 </div>
               </div>
@@ -188,7 +188,7 @@ export default function Nutrition() {
           </div>
         ) : (
           <div className="text-center py-8 text-text-muted">
-            <Flame size={32} className="mx-auto mb-2 opacity-50" />
+            <FlameIcon size={32} className="mx-auto mb-2 opacity-50" />
             <p className="text-sm">No meals logged</p>
             {isToday(selectedDate) && (
               <button

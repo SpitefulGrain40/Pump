@@ -36,7 +36,7 @@ export default function CalorieBalance({ date, eaten }) {
     } else {
       const good = isOnTarget(difference, deficitTargetFor(profile), profile.goal?.intent);
       verdict = (
-        <p className={`text-sm font-semibold ${good ? 'text-accent' : 'text-warning'}`}>
+        <p className={`text-sm font-semibold ${good ? 'text-success' : 'text-warning'}`}>
           {amount} {difference >= 0 ? 'deficit' : 'surplus'}
         </p>
       );

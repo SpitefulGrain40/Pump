@@ -1,5 +1,8 @@
 import { useState, useEffect } from 'react';
-import { LayoutDashboard, Utensils, Calendar, Brain, MoreHorizontal, MessageCircle, TrendingUp, Settings, X, ChevronDown } from 'lucide-react';
+import {
+  HouseIcon, BowlFoodIcon, CalendarBlankIcon, BrainIcon, DotsThreeIcon, ChatCircleIcon, ChartBarIcon, GearIcon,
+  CaretDownIcon, CaretRightIcon,
+} from '@phosphor-icons/react';
 import Dashboard from './components/Dashboard';
 import Coach from './components/Coach';
 import Schedule from './components/Schedule';
@@ -12,19 +15,20 @@ import { useUserProfile } from './hooks/useUserProfile';
 import { useGarminAutoRefresh } from './hooks/useGarmin';
 import { useReminderActions } from './hooks/useReminderActions';
 import MealLogger from './components/MealLogger';
+import { BottomNav, BottomSheet, Wordmark } from './components/ui';
 
 const NAV_ITEMS = [
-  { id: 'dashboard', label: 'Home', icon: LayoutDashboard },
-  { id: 'nutrition', label: 'Food', icon: Utensils },
-  { id: 'schedule', label: 'Schedule', icon: Calendar },
-  { id: 'doc', label: 'Doc', icon: Brain },
-  { id: 'more', label: 'More', icon: MoreHorizontal },
+  { id: 'dashboard', label: 'Home', icon: <HouseIcon /> },
+  { id: 'nutrition', label: 'Food', icon: <BowlFoodIcon /> },
+  { id: 'schedule', label: 'Schedule', icon: <CalendarBlankIcon /> },
+  { id: 'doc', label: 'Doc', icon: <BrainIcon /> },
+  { id: 'more', label: 'More', icon: <DotsThreeIcon /> },
 ];
 
 const MORE_ITEMS = [
-  { id: 'coach', label: 'Coach', icon: MessageCircle, desc: 'AI fitness coach' },
-  { id: 'progress', label: 'Progress', icon: TrendingUp, desc: 'Charts & stats' },
-  { id: 'settings', label: 'Settings', icon: Settings, desc: 'Profile & config' },
+  { id: 'coach', label: 'Coach', icon: ChatCircleIcon, desc: 'AI fitness coach' },
+  { id: 'progress', label: 'Progress', icon: ChartBarIcon, desc: 'Outcomes, drivers and records' },
+  { id: 'settings', label: 'Settings', icon: GearIcon, desc: 'Profile, goal & AI config' },
 ];
 
 function App() {
@@ -98,7 +102,7 @@ function App() {
 
   return (
     <div className="flex flex-col h-full bg-bg">
-      <main className="flex-1 overflow-y-auto pb-20">
+      <main className="flex-1 overflow-y-auto pb-26">
         {renderView()}
       </main>
 
@@ -106,10 +110,10 @@ function App() {
       {showCoachBubble && (
         <button
           onClick={handleCoachBubbleClick}
-          className="fixed bottom-20 right-4 z-40 w-12 h-12 bg-accent rounded-full flex items-center justify-center shadow-lg"
-          title="Ask Coach"
+          className="fixed bottom-26 right-4 z-40 w-12 h-12 bg-accent rounded-full flex items-center justify-center shadow-lg"
+          aria-label="Ask Coach"
         >
-          <MessageCircle size={22} className="text-bg" />
+          <ChatCircleIcon size={24} className="text-on-success" />
         </button>
       )}
 
@@ -125,7 +129,7 @@ function App() {
               className="p-2 text-text-muted hover:text-text rounded-lg"
               aria-label="Close Coach"
             >
-              <ChevronDown size={22} />
+              <CaretDownIcon size={22} />
             </button>
             <span className="text-xs text-text-muted">Coach</span>
             <div className="w-10" />
@@ -136,63 +140,34 @@ function App() {
         </div>
       )}
 
-      {/* Bottom nav */}
-      <nav className="fixed bottom-0 left-0 right-0 h-16 bg-surface border-t border-border flex items-center justify-around px-2 z-50">
-        {NAV_ITEMS.map(({ id, label, icon: Icon }) => {
-          const isActive = id === 'more' ? showMoreDrawer : activeView === id;
-          return (
-            <button
-              key={id}
-              onClick={() => handleNavClick(id)}
-              className={`relative flex flex-col items-center justify-center flex-1 h-full transition-colors ${
-                isActive ? 'text-accent' : 'text-text-muted hover:text-text'
-              }`}
-            >
-              <Icon size={22} strokeWidth={isActive ? 2.5 : 2} />
-              <span className={`text-xs mt-1 ${isActive ? 'font-medium' : ''}`}>{label}</span>
-            </button>
-          );
-        })}
-      </nav>
+      <div className="fixed bottom-0 left-0 right-0 z-50">
+        <BottomNav items={NAV_ITEMS} activeId={showMoreDrawer ? 'more' : activeView} onChange={handleNavClick} />
+      </div>
 
-      {/* More drawer */}
-      {showMoreDrawer && (
-        <>
-          <div
-            className="fixed inset-0 z-40 bg-black/50"
-            onClick={() => setShowMoreDrawer(false)}
-          />
-          <div className="fixed bottom-16 left-0 right-0 z-50 bg-surface border-t border-border rounded-t-2xl p-4 pb-6">
-            <div className="flex items-center justify-between mb-4">
-              <span className="text-sm font-medium text-text-muted">More</span>
-              <button onClick={() => setShowMoreDrawer(false)} className="p-1 text-text-muted">
-                <X size={18} />
-              </button>
-            </div>
-            <div className="space-y-2">
-              {MORE_ITEMS.map(({ id, label, icon: Icon, desc }) => (
-                <button
-                  key={id}
-                  onClick={() => handleMoreItemClick(id)}
-                  className={`w-full flex items-center gap-4 p-3 rounded-xl text-left transition-colors ${
-                    activeView === id ? 'bg-accent/10 text-accent' : 'bg-bg text-text hover:bg-surface-light'
-                  }`}
-                >
-                  <div className={`w-10 h-10 rounded-full flex items-center justify-center ${
-                    activeView === id ? 'bg-accent/20' : 'bg-surface-light'
-                  }`}>
-                    <Icon size={20} />
-                  </div>
-                  <div>
-                    <div className="font-medium text-sm">{label}</div>
-                    <div className="text-xs text-text-muted">{desc}</div>
-                  </div>
-                </button>
-              ))}
-            </div>
-          </div>
-        </>
-      )}
+      <BottomSheet
+        open={showMoreDrawer}
+        title={<Wordmark size={24} />}
+        label="More"
+        onClose={() => setShowMoreDrawer(false)}
+      >
+        {MORE_ITEMS.map(({ id, label, icon: Icon, desc }) => (
+          <button
+            key={id}
+            onClick={() => handleMoreItemClick(id)}
+            aria-current={activeView === id ? 'page' : undefined}
+            className={`w-full flex items-center gap-4 px-2 py-3.5 rounded-xl text-left hover:bg-surface ${
+              activeView === id ? 'bg-surface' : ''
+            }`}
+          >
+            <Icon size={24} className="text-accent shrink-0" />
+            <span className="flex-1">
+              <span className="block text-sm font-medium text-text-strong">{label}</span>
+              <span className="block text-xs text-text-muted">{desc}</span>
+            </span>
+            <CaretRightIcon size={18} className="text-text-dim shrink-0" />
+          </button>
+        ))}
+      </BottomSheet>
     </div>
   );
 }

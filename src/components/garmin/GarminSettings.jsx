@@ -4,7 +4,7 @@ import { useGarmin } from '../../hooks/useGarmin';
 import { useUserProfile } from '../../hooks/useUserProfile';
 import { DEFAULT_DEFICIT } from '../../utils/energy';
 
-const inputClass = 'w-full bg-surface border border-border rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-accent';
+const inputClass = 'w-full bg-surface border border-border-strong rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-accent';
 
 export default function GarminSettings() {
   const { settings, hasKey, data, error, isLoading, refresh, updateSettings, removeKey } = useGarmin();
@@ -42,7 +42,7 @@ export default function GarminSettings() {
           <a href="https://connect.garmin.com/app/settings/personalApiToken" target="_blank" rel="noreferrer" className="text-accent underline">
             Garmin Connect
           </a>
-          . It stays on this device and is passed through Pump's relay, which doesn't store it.
+          . It stays on this device and is passed through Satis's relay, which doesn't store it.
         </p>
       </div>
 

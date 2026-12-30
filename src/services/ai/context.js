@@ -305,7 +305,7 @@ export function buildOnboardingPrompt(profile) {
   const collectedStr = collected.length > 0 ? collected.join('\n- ') : 'Nothing yet';
   const nextItem = missing.length > 0 ? missing[0] : null;
 
-  return `You are Coach, setting up a new user's Pump fitness profile.
+  return `You are Coach, setting up a new user's Satis fitness profile.
 
 ## COLLECTED SO FAR
 - ${collectedStr}
@@ -387,7 +387,7 @@ export function buildCoachSystemPrompt(profile, context, performance = null, mem
 
   const cycleLength = profile.schedulePattern?.cycleLength || 14;
 
-  return `You are Coach, an expert fitness coach and nutritionist for the Pump app. You are knowledgeable, encouraging, and concise.
+  return `You are Coach, an expert fitness coach and nutritionist for the Satis app. You are knowledgeable, encouraging, and concise.
 
 ## USER PROFILE
 - Name: ${profile.name || 'User'}

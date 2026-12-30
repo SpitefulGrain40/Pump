@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ChevronRight, ChevronLeft, User, Ruler, Scale, Target, Activity, Calendar, Key, Eye, EyeOff } from 'lucide-react';
+import { CaretRightIcon, CaretLeftIcon, UserIcon, RulerIcon, ScalesIcon, TargetIcon, PulseIcon, CalendarBlankIcon, KeyIcon, EyeIcon, EyeSlashIcon } from '@phosphor-icons/react';
 import { useUserProfile } from '../hooks/useUserProfile';
 import { useSettings } from '../hooks/useSettings';
 import {
@@ -15,13 +15,13 @@ import { useMeasurementHistory } from '../hooks/useMeasurementHistory';
 import { useWeightHistory } from '../hooks/useWeightHistory';
 
 const STEPS = [
-  { id: 'apikey', title: 'API Key', icon: Key },
-  { id: 'basics', title: 'Basics', icon: User },
-  { id: 'body', title: 'Body', icon: Ruler },
-  { id: 'measurements', title: 'Measurements', icon: Scale },
-  { id: 'goals', title: 'Goals', icon: Target },
-  { id: 'schedule', title: 'Schedule', icon: Calendar },
-  { id: 'complete', title: 'Complete', icon: Activity },
+  { id: 'apikey', title: 'API Key', icon: KeyIcon },
+  { id: 'basics', title: 'Basics', icon: UserIcon },
+  { id: 'body', title: 'Body', icon: RulerIcon },
+  { id: 'measurements', title: 'Measurements', icon: ScalesIcon },
+  { id: 'goals', title: 'Goals', icon: TargetIcon },
+  { id: 'schedule', title: 'Schedule', icon: CalendarBlankIcon },
+  { id: 'complete', title: 'Complete', icon: PulseIcon },
 ];
 
 const SCHEDULE_TYPES = [
@@ -247,9 +247,9 @@ Please do two things:
       case 'apikey':
         return (
           <div className="space-y-4">
-            <h2 className="text-xl font-bold">Connect your Coach</h2>
+            <h2 className="text-xl">Connect your Coach</h2>
             <p className="text-text-muted text-sm">
-              Pump uses Anthropic's Claude AI as your coach. Add your API key to get started — it's stored only on your device.
+              Satis uses Anthropic's Claude AI as your coach. Add your API key to get started — it's stored only on your device.
             </p>
             <div>
               <label className="text-sm text-text-muted block mb-1">Anthropic API Key</label>
@@ -260,14 +260,14 @@ Please do two things:
                   onChange={(e) => update('apiKey', e.target.value)}
                   placeholder="sk-ant-..."
                   autoFocus
-                  className="w-full bg-surface border border-border rounded-lg px-4 py-3 pr-12 focus:outline-none focus:border-accent font-mono text-sm"
+                  className="w-full bg-surface border border-border-strong rounded-lg px-4 py-3 pr-12 focus:outline-none focus:border-accent font-mono text-sm"
                 />
                 <button
                   type="button"
                   onClick={() => setShowApiKey(!showApiKey)}
                   className="absolute right-3 top-1/2 -translate-y-1/2 text-text-muted"
                 >
-                  {showApiKey ? <EyeOff size={18} /> : <Eye size={18} />}
+                  {showApiKey ? <EyeSlashIcon size={18} /> : <EyeIcon size={18} />}
                 </button>
               </div>
             </div>
@@ -288,13 +288,13 @@ Please do two things:
       case 'basics':
         return (
           <div className="space-y-4">
-            <h2 className="text-xl font-bold">Let's get started</h2>
+            <h2 className="text-xl">Let's get started</h2>
             <p className="text-text-muted text-sm">First, tell me a bit about yourself.</p>
             <div>
               <label className="text-sm text-text-muted block mb-1">Your name</label>
               <input type="text" value={formData.name} onChange={(e) => update('name', e.target.value)}
                 placeholder="Enter your name" autoFocus
-                className="w-full bg-surface border border-border rounded-lg px-4 py-3 focus:outline-none focus:border-accent" />
+                className="w-full bg-surface border border-border-strong rounded-lg px-4 py-3 focus:outline-none focus:border-accent" />
             </div>
             <div>
               <label className="text-sm text-text-muted block mb-2">Gender</label>
@@ -313,7 +313,7 @@ Please do two things:
               <label className="text-sm text-text-muted block mb-1">Age</label>
               <input type="number" value={formData.age} onChange={(e) => update('age', e.target.value)}
                 placeholder="Years"
-                className="w-full bg-surface border border-border rounded-lg px-4 py-3 focus:outline-none focus:border-accent" />
+                className="w-full bg-surface border border-border-strong rounded-lg px-4 py-3 focus:outline-none focus:border-accent" />
             </div>
           </div>
         );
@@ -321,19 +321,19 @@ Please do two things:
       case 'body':
         return (
           <div className="space-y-4">
-            <h2 className="text-xl font-bold">Body stats</h2>
+            <h2 className="text-xl">Body stats</h2>
             <p className="text-text-muted text-sm">Your current height and weight.</p>
             <div>
               <label className="text-sm text-text-muted block mb-1">Height (cm)</label>
               <input type="number" value={formData.height} onChange={(e) => update('height', e.target.value)}
                 placeholder="e.g. 180" autoFocus
-                className="w-full bg-surface border border-border rounded-lg px-4 py-3 focus:outline-none focus:border-accent" />
+                className="w-full bg-surface border border-border-strong rounded-lg px-4 py-3 focus:outline-none focus:border-accent" />
             </div>
             <div>
               <label className="text-sm text-text-muted block mb-1">Current weight (kg)</label>
               <input type="number" step="0.1" value={formData.currentWeight} onChange={(e) => update('currentWeight', e.target.value)}
                 placeholder="e.g. 85.5"
-                className="w-full bg-surface border border-border rounded-lg px-4 py-3 focus:outline-none focus:border-accent" />
+                className="w-full bg-surface border border-border-strong rounded-lg px-4 py-3 focus:outline-none focus:border-accent" />
             </div>
           </div>
         );
@@ -341,21 +341,21 @@ Please do two things:
       case 'measurements':
         return (
           <div className="space-y-4">
-            <h2 className="text-xl font-bold">Body measurements</h2>
+            <h2 className="text-xl">Body measurements</h2>
             <p className="text-text-muted text-sm">For accurate body fat calculation (Navy Method).</p>
             <div>
               <label className="text-sm text-text-muted block mb-1">Neck circumference (cm)</label>
               <p className="text-xs text-text-muted mb-2">Measure at the narrowest point, below Adam's apple</p>
               <input type="number" step="0.1" value={formData.neckCircumference} onChange={(e) => update('neckCircumference', e.target.value)}
                 placeholder="e.g. 38" autoFocus
-                className="w-full bg-surface border border-border rounded-lg px-4 py-3 focus:outline-none focus:border-accent" />
+                className="w-full bg-surface border border-border-strong rounded-lg px-4 py-3 focus:outline-none focus:border-accent" />
             </div>
             <div>
               <label className="text-sm text-text-muted block mb-1">Waist circumference (cm)</label>
               <p className="text-xs text-text-muted mb-2">Measure at navel level, relaxed (don't suck in)</p>
               <input type="number" step="0.1" value={formData.waistCircumference} onChange={(e) => update('waistCircumference', e.target.value)}
                 placeholder="e.g. 90"
-                className="w-full bg-surface border border-border rounded-lg px-4 py-3 focus:outline-none focus:border-accent" />
+                className="w-full bg-surface border border-border-strong rounded-lg px-4 py-3 focus:outline-none focus:border-accent" />
             </div>
             {formData.gender === 'female' && (
               <div>
@@ -363,7 +363,7 @@ Please do two things:
                 <p className="text-xs text-text-muted mb-2">Measure at the widest point</p>
                 <input type="number" step="0.1" value={formData.hipCircumference} onChange={(e) => update('hipCircumference', e.target.value)}
                   placeholder="e.g. 100"
-                  className="w-full bg-surface border border-border rounded-lg px-4 py-3 focus:outline-none focus:border-accent" />
+                  className="w-full bg-surface border border-border-strong rounded-lg px-4 py-3 focus:outline-none focus:border-accent" />
               </div>
             )}
           </div>
@@ -372,7 +372,7 @@ Please do two things:
       case 'goals':
         return (
           <div className="space-y-4">
-            <h2 className="text-xl font-bold">Your goals</h2>
+            <h2 className="text-xl">Your goals</h2>
             <p className="text-text-muted text-sm">What are you working towards?</p>
             <div className="space-y-2">
               {INTENTS.map((intent) => (
@@ -391,18 +391,18 @@ Please do two things:
               Target weight (kg, optional)
               <input type="number" step="0.1" value={formData.targetWeight}
                 onChange={(e) => update('targetWeight', e.target.value)}
-                className="mt-1 w-full bg-bg border border-border rounded-lg px-3 py-2 focus:outline-none focus:border-accent" />
+                className="mt-1 w-full bg-bg border border-border-strong rounded-lg px-3 py-2 focus:outline-none focus:border-accent" />
             </label>
             <div>
               <label className="text-sm text-text-muted block mb-1">Target date</label>
               <input type="date" value={formData.targetDate} onChange={(e) => update('targetDate', e.target.value)}
-                className="w-full bg-surface border border-border rounded-lg px-4 py-3 focus:outline-none focus:border-accent" />
+                className="w-full bg-surface border border-border-strong rounded-lg px-4 py-3 focus:outline-none focus:border-accent" />
             </div>
             <div>
               <label className="text-sm text-text-muted block mb-1">Physical limitations or injuries (optional)</label>
               <textarea value={formData.physicalNotes} onChange={(e) => update('physicalNotes', e.target.value)}
                 placeholder="e.g. Lower back pain, bad knees..." rows={2}
-                className="w-full bg-surface border border-border rounded-lg px-4 py-3 focus:outline-none focus:border-accent resize-none" />
+                className="w-full bg-surface border border-border-strong rounded-lg px-4 py-3 focus:outline-none focus:border-accent resize-none" />
             </div>
           </div>
         );
@@ -410,7 +410,7 @@ Please do two things:
       case 'schedule':
         return (
           <div className="space-y-4">
-            <h2 className="text-xl font-bold">Schedule pattern</h2>
+            <h2 className="text-xl">Schedule pattern</h2>
             <p className="text-text-muted text-sm">How does your weekly availability repeat?</p>
 
             <div className="space-y-2">
@@ -432,25 +432,25 @@ Please do two things:
                     <label className="text-sm text-text-muted block mb-1">Days on</label>
                     <input type="number" min="1" max="14" value={formData.shiftOn}
                       onChange={(e) => update('shiftOn', e.target.value)}
-                      className="w-full bg-surface border border-border rounded-lg px-3 py-2 text-sm" />
+                      className="w-full bg-surface border border-border-strong rounded-lg px-3 py-2 text-sm" />
                   </div>
                   <div className="flex-1">
                     <label className="text-sm text-text-muted block mb-1">Days off</label>
                     <input type="number" min="1" max="14" value={formData.shiftOff}
                       onChange={(e) => update('shiftOff', e.target.value)}
-                      className="w-full bg-surface border border-border rounded-lg px-3 py-2 text-sm" />
+                      className="w-full bg-surface border border-border-strong rounded-lg px-3 py-2 text-sm" />
                   </div>
                 </div>
                 <div className="flex gap-3">
                   <div className="flex-1">
                     <label className="text-sm text-text-muted block mb-1">On-shift label</label>
                     <input type="text" value={formData.label0} onChange={(e) => update('label0', e.target.value)}
-                      placeholder="On" className="w-full bg-surface border border-border rounded-lg px-3 py-2 text-sm" />
+                      placeholder="On" className="w-full bg-surface border border-border-strong rounded-lg px-3 py-2 text-sm" />
                   </div>
                   <div className="flex-1">
                     <label className="text-sm text-text-muted block mb-1">Off-shift label</label>
                     <input type="text" value={formData.label1} onChange={(e) => update('label1', e.target.value)}
-                      placeholder="Off" className="w-full bg-surface border border-border rounded-lg px-3 py-2 text-sm" />
+                      placeholder="Off" className="w-full bg-surface border border-border-strong rounded-lg px-3 py-2 text-sm" />
                   </div>
                 </div>
               </div>
@@ -461,12 +461,12 @@ Please do two things:
                 <div className="flex-1">
                   <label className="text-sm text-text-muted block mb-1">Week 1 name</label>
                   <input type="text" value={formData.label0} onChange={(e) => update('label0', e.target.value)}
-                    placeholder="A" className="w-full bg-surface border border-border rounded-lg px-3 py-2 text-sm" />
+                    placeholder="A" className="w-full bg-surface border border-border-strong rounded-lg px-3 py-2 text-sm" />
                 </div>
                 <div className="flex-1">
                   <label className="text-sm text-text-muted block mb-1">Week 2 name</label>
                   <input type="text" value={formData.label1} onChange={(e) => update('label1', e.target.value)}
-                    placeholder="B" className="w-full bg-surface border border-border rounded-lg px-3 py-2 text-sm" />
+                    placeholder="B" className="w-full bg-surface border border-border-strong rounded-lg px-3 py-2 text-sm" />
                 </div>
               </div>
             )}
@@ -476,7 +476,7 @@ Please do two things:
                 <label className="text-sm text-text-muted block mb-1">Number of weeks in cycle</label>
                 <input type="number" min="1" max="8" value={formData.customCycleWeeks}
                   onChange={(e) => update('customCycleWeeks', e.target.value)}
-                  className="w-full bg-surface border border-border rounded-lg px-3 py-2 text-sm" />
+                  className="w-full bg-surface border border-border-strong rounded-lg px-3 py-2 text-sm" />
               </div>
             )}
 
@@ -489,7 +489,7 @@ Please do two things:
                 </label>
                 <input type="date" value={formData.cycleStart} onChange={(e) => update('cycleStart', e.target.value)}
                   autoFocus
-                  className="w-full bg-surface border border-border rounded-lg px-4 py-3 focus:outline-none focus:border-accent" />
+                  className="w-full bg-surface border border-border-strong rounded-lg px-4 py-3 focus:outline-none focus:border-accent" />
                 <button onClick={() => update('cycleStart', getNextMonday())} className="mt-2 text-sm text-accent">
                   Use next Monday ({format(new Date(getNextMonday()), 'MMM d')})
                 </button>
@@ -504,7 +504,7 @@ Please do two things:
                     Confirm — use this Monday as start ({format(new Date(getNextMonday()), 'MMM d')})
                   </button>
                 ) : (
-                  <p className="text-sm text-accent">✓ Starting {format(new Date(formData.cycleStart), 'MMM d, yyyy')}</p>
+                  <p className="text-sm text-success">✓ Starting {format(new Date(formData.cycleStart), 'MMM d, yyyy')}</p>
                 )}
               </div>
             )}
@@ -514,15 +514,15 @@ Please do two things:
       case 'complete':
         return (
           <div className="space-y-4">
-            <h2 className="text-xl font-bold">You're all set, {formData.name.split(' ')[0]}!</h2>
+            <h2 className="text-xl">You're all set, {formData.name.split(' ')[0]}!</h2>
             <div className="bg-surface rounded-xl p-4 space-y-3">
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <div className="text-2xl font-bold text-accent">{calculations?.bodyFat}%</div>
+                  <div className="text-2xl font-serif text-clay-deep">{calculations?.bodyFat}%</div>
                   <div className="text-xs text-text-muted">Body Fat ({calculations?.bodyFatCategory})</div>
                 </div>
                 <div>
-                  <div className="text-2xl font-bold text-info">{calculations?.tdee}</div>
+                  <div className="text-2xl font-serif text-info">{calculations?.tdee}</div>
                   <div className="text-xs text-text-muted">Daily TDEE (kcal)</div>
                 </div>
               </div>
@@ -602,7 +602,7 @@ Please do two things:
         {step > 0 && step < STEPS.length - 1 && (
           <button onClick={handleBack}
             className="flex items-center justify-center gap-2 px-4 py-3 bg-surface rounded-xl">
-            <ChevronLeft size={20} />
+            <CaretLeftIcon size={20} />
             Back
           </button>
         )}
@@ -610,7 +610,7 @@ Please do two things:
           <button onClick={handleNext} disabled={!canProceed()}
             className="flex-1 flex items-center justify-center gap-2 py-3 bg-accent text-bg rounded-xl font-medium disabled:opacity-50">
             Continue
-            <ChevronRight size={20} />
+            <CaretRightIcon size={20} />
           </button>
         ) : (
           <button onClick={handleComplete}

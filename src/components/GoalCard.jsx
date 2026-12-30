@@ -1,23 +1,25 @@
 import { Line } from 'react-chartjs-2';
 import { differenceInDays, parseISO, format } from 'date-fns';
-import { Target } from 'lucide-react';
+import { TargetIcon } from '@phosphor-icons/react';
 import { getMetric, alignSeriesWithReference } from '../utils/metrics';
 import { getGoalProgress } from '../utils/goal';
 import { INTENT_LABELS } from '../utils/goal';
+import { PALETTE, METRIC_COLORS, TARGET_COLOR, fade } from '../utils/palette';
 
 const chartOptions = {
   responsive: true,
   maintainAspectRatio: false,
   plugins: { legend: { display: false } },
   scales: {
-    x: { grid: { color: '#1f1f1f' }, ticks: { color: '#a1a1aa', font: { size: 10 } } },
-    y: { grid: { color: '#1f1f1f' }, ticks: { color: '#a1a1aa', font: { size: 10 } } },
+    x: { grid: { color: PALETTE.border }, ticks: { color: PALETTE.textSecondary, font: { size: 10 } } },
+    y: { grid: { color: PALETTE.border }, ticks: { color: PALETTE.textSecondary, font: { size: 10 } } },
   },
 };
 
 export default function GoalCard({ profile, data }) {
   const goal = profile.goal || { intent: 'maintain', primaryMetric: 'weight', targets: {} };
   const metric = getMetric(goal.primaryMetric);
+  const color = METRIC_COLORS[goal.primaryMetric] ?? PALETTE.sage;
   const current = metric.getCurrent(profile, data);
   const series = metric.getSeries(profile, data);
   const target = metric.supportsTarget ? goal.targets?.[goal.primaryMetric] : null;
@@ -49,20 +51,20 @@ export default function GoalCard({ profile, data }) {
       {
         label: metric.label,
         data: seriesData,
-        borderColor: '#22c55e',
-        backgroundColor: 'rgba(34,197,94,0.1)',
+        borderColor: color,
+        backgroundColor: fade(color, 0.1),
         fill: true,
         tension: 0.3,
         pointRadius: 3,
-        pointBackgroundColor: '#22c55e',
+        pointBackgroundColor: color,
         spanGaps: true,
       },
       ...(referenceData
         ? [{
             label: 'DEXA / manual',
             data: referenceData,
-            borderColor: '#a855f7',
-            backgroundColor: '#a855f7',
+            borderColor: PALETTE.textStrong,
+            backgroundColor: PALETTE.textStrong,
             showLine: false,
             pointStyle: 'rectRot',
             pointRadius: 6,
@@ -70,7 +72,7 @@ export default function GoalCard({ profile, data }) {
           }]
         : []),
       ...(targetValue != null
-        ? [{ label: 'Target', data: dates.map(() => targetValue), borderColor: '#3b82f6', borderDash: [5, 5], pointRadius: 0 }]
+        ? [{ label: 'Target', data: dates.map(() => targetValue), borderColor: TARGET_COLOR, borderDash: [5, 5], pointRadius: 0 }]
         : []),
     ],
   };
@@ -85,15 +87,15 @@ export default function GoalCard({ profile, data }) {
         </span>
         {metric.supportsTarget && targetValue != null && (
           <span className="text-xs text-text-muted flex items-center gap-1">
-            <Target size={12} /> {fmt(targetValue)}
+            <TargetIcon size={12} /> {fmt(targetValue)}
           </span>
         )}
       </div>
 
       <div className="flex items-baseline gap-2">
-        <span className="text-3xl font-bold text-accent">{fmt(current)}</span>
+        <span className="text-3xl font-serif text-text-strong">{fmt(current)}</span>
         {delta != null && (
-          <span className={`text-sm ${deltaIsGood ? 'text-accent' : 'text-warning'}`}>
+          <span className={`text-sm ${deltaIsGood ? 'text-success' : 'text-warning'}`}>
             {delta > 0 ? '▲' : '▼'} {Math.abs(Math.round(delta * 10) / 10)}{metric.unit === '%' ? '' : metric.unit} / 14d
           </span>
         )}
@@ -112,7 +114,7 @@ export default function GoalCard({ profile, data }) {
       {metric.supportsTarget && targetValue != null && progress.percent != null && (
         <div className="mt-3">
           <div className="w-full bg-border rounded-full h-2">
-            <div className="bg-accent h-2 rounded-full transition-all" style={{ width: `${progress.percent}%` }} />
+            <div className={`${progress.percent >= 95 ? 'bg-success' : 'bg-accent'} h-2 rounded-full transition-all`} style={{ width: `${progress.percent}%` }} />
           </div>
           <div className="flex justify-between text-xs text-text-muted mt-2">
             <span>{progress.percent}% to goal</span>

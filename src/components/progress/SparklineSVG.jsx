@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { format, parseISO } from 'date-fns';
+import { PALETTE } from '../../utils/palette';
 
 // SVG line chart for sub-metric expandable rows, with y-axis min/max labels,
 // date labels, and tap-a-point tooltips.
@@ -42,8 +43,8 @@ export default function SparklineSVG({ data, color, goalValue, unit = '', note, 
     <div>
       <svg viewBox={`0 0 ${W} ${H}`} width="100%" height={H} style={{ overflow: 'visible' }}>
         {/* Y-axis min/max */}
-        <text x={PAD.left - 4} y={PAD.top + 4} fill="#71717a" fontSize="8" textAnchor="end">{fmt(maxV)}</text>
-        <text x={PAD.left - 4} y={PAD.top + plotH} fill="#71717a" fontSize="8" textAnchor="end">{fmt(minV)}</text>
+        <text x={PAD.left - 4} y={PAD.top + 4} fill={PALETTE.textSecondary} fontSize="8" textAnchor="end">{fmt(maxV)}</text>
+        <text x={PAD.left - 4} y={PAD.top + plotH} fill={PALETTE.textSecondary} fontSize="8" textAnchor="end">{fmt(minV)}</text>
 
         {goalY && (
           <>

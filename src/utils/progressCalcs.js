@@ -1,6 +1,7 @@
 import { calculateBodyFatNavy, calculateLeanMass } from './calculations';
 import { resolveDaySchedule } from './schedule';
 import { format, startOfWeek, subWeeks, parseISO } from 'date-fns';
+import { METRIC_COLORS } from './palette';
 
 // ── Linear regression ──────────────────────────────────────────────────────
 
@@ -365,52 +366,52 @@ export function volumeLoadInRange(workoutLogs, startTs, endTs) {
 const GOAL_CONFIGS = {
   recomp: {
     heroArcs: [
-      { metric: 'bodyfat', color: '#60a5fa', label: 'Body fat' },
-      { metric: 'leanmass', color: '#4ade80', label: 'Lean mass' },
+      { metric: 'bodyfat', color: METRIC_COLORS.bodyfat, label: 'Body fat' },
+      { metric: 'leanmass', color: METRIC_COLORS.leanmass, label: 'Lean mass' },
     ],
     centerLabel: 'bodyfat',
     forecastMetrics: ['bodyfat', 'leanmass'],
     subMetricOrder: ['bodyfat', 'leanmass', 'waist', 'weight'],
-    calorieRingColor: '#fbbf24',
+    calorieRingColor: METRIC_COLORS.calories,
     calorieRingLabel: 'Calories',
     weightRowNote: 'flat as expected on recomp',
     showForecastProjection: true,
   },
   cut: {
     heroArcs: [
-      { metric: 'weight', color: '#a1a1aa', label: 'Weight' },
-      { metric: 'bodyfat', color: '#60a5fa', label: 'Body fat' },
+      { metric: 'weight', color: METRIC_COLORS.weight, label: 'Weight' },
+      { metric: 'bodyfat', color: METRIC_COLORS.bodyfat, label: 'Body fat' },
     ],
     centerLabel: 'weight',
     forecastMetrics: ['weight', 'bodyfat'],
     subMetricOrder: ['weight', 'bodyfat', 'waist', 'leanmass'],
-    calorieRingColor: '#f87171',
+    calorieRingColor: METRIC_COLORS.calories,
     calorieRingLabel: 'Deficit',
     weightRowNote: null,
     showForecastProjection: true,
   },
   bulk: {
     heroArcs: [
-      { metric: 'leanmass', color: '#4ade80', label: 'Lean mass' },
-      { metric: 'weight', color: '#a1a1aa', label: 'Weight' },
+      { metric: 'leanmass', color: METRIC_COLORS.leanmass, label: 'Lean mass' },
+      { metric: 'weight', color: METRIC_COLORS.weight, label: 'Weight' },
     ],
     centerLabel: 'leanmass',
     forecastMetrics: ['leanmass', 'weight'],
     subMetricOrder: ['leanmass', 'weight', 'bodyfat', 'waist'],
-    calorieRingColor: '#4ade80',
+    calorieRingColor: METRIC_COLORS.calories,
     calorieRingLabel: 'Surplus',
     weightRowNote: 'rising as expected on a bulk',
     showForecastProjection: true,
   },
   maintain: {
     heroArcs: [
-      { metric: 'weight', color: '#a1a1aa', label: 'Weight' },
-      { metric: 'bodyfat', color: '#60a5fa', label: 'Body fat' },
+      { metric: 'weight', color: METRIC_COLORS.weight, label: 'Weight' },
+      { metric: 'bodyfat', color: METRIC_COLORS.bodyfat, label: 'Body fat' },
     ],
     centerLabel: 'weight',
     forecastMetrics: ['weight', 'bodyfat'],
     subMetricOrder: ['weight', 'bodyfat', 'leanmass', 'waist'],
-    calorieRingColor: '#fbbf24',
+    calorieRingColor: METRIC_COLORS.calories,
     calorieRingLabel: 'Calories',
     weightRowNote: null,
     showForecastProjection: false,

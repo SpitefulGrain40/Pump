@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { X, Scale } from 'lucide-react';
+import { XIcon, ScalesIcon } from '@phosphor-icons/react';
 import { useWeightHistory } from '../hooks/useWeightHistory';
 import { useUserProfile } from '../hooks/useUserProfile';
 
@@ -21,15 +21,15 @@ export default function WeightModal({ onClose }) {
   };
 
   return (
-    <div className="fixed inset-0 bg-black/80 flex items-center justify-center z-50 p-4">
+    <div className="fixed inset-0 bg-scrim flex items-center justify-center z-[60] p-4">
       <div className="bg-surface rounded-2xl w-full max-w-sm">
         <div className="flex items-center justify-between p-4 border-b border-border">
-          <h2 className="font-semibold flex items-center gap-2">
-            <Scale size={20} className="text-accent" />
+          <h2 className="flex items-center gap-2">
+            <ScalesIcon size={20} className="text-accent" />
             Log Weight
           </h2>
           <button onClick={onClose} className="text-text-muted hover:text-text">
-            <X size={24} />
+            <XIcon size={24} />
           </button>
         </div>
 
@@ -41,7 +41,7 @@ export default function WeightModal({ onClose }) {
               step="0.1"
               value={weight}
               onChange={(e) => setWeight(e.target.value)}
-              className="w-full bg-bg border border-border rounded-lg px-4 py-3 text-2xl font-bold text-center focus:outline-none focus:border-accent"
+              className="w-full bg-bg border border-border-strong rounded-lg px-4 py-3 text-2xl font-serif text-center focus:outline-none focus:border-accent"
               autoFocus
             />
           </div>

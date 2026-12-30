@@ -1,6 +1,6 @@
 import { latestModel, isUsableSummary } from '../utils/models';
 import { useState, useRef, useEffect, useCallback } from 'react';
-import { Send, Loader2, Brain, AlertCircle, X, Settings, LogOut } from 'lucide-react';
+import { PaperPlaneTiltIcon, SpinnerGapIcon, BrainIcon, WarningCircleIcon, XIcon, GearIcon, SignOutIcon } from '@phosphor-icons/react';
 import { useLocalStorage } from '../hooks/useLocalStorage';
 import { useSettings } from '../hooks/useSettings';
 import { sendToAnthropic, sendToCLI } from '../services/ai/providers';
@@ -248,13 +248,13 @@ ${transcript}`;
   const hasActiveSession = messages.filter(m => !m.isClosing).length > 0;
 
   return (
-    <div className="flex flex-col h-full">
+    <div data-theme="doc" className="flex flex-col h-full bg-bg text-text">
       {/* Header */}
       <div className="p-4 border-b border-border">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <Brain size={20} className="text-accent" />
-            <h1 className="text-lg font-semibold">Doc</h1>
+            <BrainIcon size={20} className="text-accent" />
+            <h1 className="text-lg">Doc</h1>
           </div>
           <div className="flex items-center gap-1">
             {hasActiveSession && (
@@ -264,7 +264,7 @@ ${transcript}`;
                 className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-surface text-text-muted hover:text-text disabled:opacity-50"
                 title="End session and save"
               >
-                {isEndingSession ? <Loader2 size={14} className="animate-spin" /> : <LogOut size={14} />}
+                {isEndingSession ? <SpinnerGapIcon size={14} className="animate-spin" /> : <SignOutIcon size={14} />}
                 End session
               </button>
             )}
@@ -273,7 +273,7 @@ ${transcript}`;
               className="p-2 rounded-lg text-text-muted hover:text-text"
               title="Edit therapist persona"
             >
-              <Settings size={18} />
+              <GearIcon size={18} />
             </button>
           </div>
         </div>
@@ -294,7 +294,7 @@ ${transcript}`;
       <div className="flex-1 overflow-y-auto p-4 space-y-4">
         {messages.length === 0 && !isLoading && (
           <div className="text-center text-text-muted py-12">
-            <Brain size={40} className="mx-auto mb-3 opacity-30" />
+            <BrainIcon size={40} className="mx-auto mb-3 opacity-30" />
             <p className="text-sm font-medium text-text">This is your space.</p>
             <p className="text-sm mt-1 opacity-70">Say whatever is on your mind.</p>
           </div>
@@ -319,14 +319,14 @@ ${transcript}`;
         {isLoading && (
           <div className="flex justify-start">
             <div className="bg-surface rounded-2xl rounded-bl-sm px-4 py-3">
-              <Loader2 size={18} className="animate-spin text-accent" />
+              <SpinnerGapIcon size={18} className="animate-spin text-accent" />
             </div>
           </div>
         )}
 
         {error && (
-          <div className="flex items-center gap-2 bg-danger/20 text-danger p-3 rounded-lg text-sm">
-            <AlertCircle size={18} />
+          <div className="flex items-center gap-2 bg-danger/20 text-text-strong p-3 rounded-lg text-sm">
+            <WarningCircleIcon size={18} />
             {error}
           </div>
         )}
@@ -352,7 +352,7 @@ ${transcript}`;
               }
             }}
             placeholder="What's on your mind?"
-            className="flex-1 bg-surface border border-border rounded-xl px-4 py-3 focus:outline-none focus:border-accent resize-none overflow-hidden text-sm"
+            className="flex-1 bg-surface border border-border-strong rounded-xl px-4 py-3 focus:outline-none focus:border-accent resize-none overflow-hidden text-sm"
             disabled={isLoading || isEndingSession}
             rows={1}
             style={{ minHeight: '48px', maxHeight: '150px' }}
@@ -362,23 +362,23 @@ ${transcript}`;
             disabled={!input.trim() || isLoading || isEndingSession}
             className="bg-accent text-bg p-3 rounded-xl disabled:opacity-50 shrink-0"
           >
-            <Send size={20} />
+            <PaperPlaneTiltIcon size={20} />
           </button>
         </div>
       </div>
 
       {/* System prompt editor */}
       {showPromptEditor && (
-        <div className="fixed inset-0 z-[60] bg-black/60" onClick={() => setShowPromptEditor(false)}>
+        <div className="fixed inset-0 z-[60] bg-scrim" onClick={() => setShowPromptEditor(false)}>
           <div
             className="absolute bottom-0 left-0 right-0 bg-surface rounded-t-2xl flex flex-col"
             style={{ maxHeight: '85dvh' }}
             onClick={e => e.stopPropagation()}
           >
             <div className="flex items-center justify-between p-4 pb-2 shrink-0">
-              <h2 className="font-semibold">Therapist Persona</h2>
+              <h2>Therapist Persona</h2>
               <button onClick={() => setShowPromptEditor(false)} className="p-1 text-text-muted">
-                <X size={20} />
+                <XIcon size={20} />
               </button>
             </div>
             <p className="text-xs text-text-muted px-4 pb-3 shrink-0">
@@ -388,7 +388,7 @@ ${transcript}`;
               <textarea
                 value={promptDraft}
                 onChange={e => setPromptDraft(e.target.value)}
-                className="w-full h-full bg-bg border border-border rounded-xl p-3 text-sm resize-none focus:outline-none focus:border-accent font-mono overflow-y-auto"
+                className="w-full h-full bg-bg border border-border-strong rounded-xl p-3 text-sm resize-none focus:outline-none focus:border-accent font-mono overflow-y-auto"
               />
             </div>
             <div className="flex gap-2 p-4 shrink-0 border-t border-border">

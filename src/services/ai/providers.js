@@ -123,7 +123,7 @@ export async function sendToOpenRouter(apiKey, model, messages, systemPrompt) {
       'Authorization': `Bearer ${cleanKey}`,
       'Content-Type': 'application/json',
       'HTTP-Referer': 'pump-fitness-app',
-      'X-Title': 'Pump Fitness Coach',
+      'X-Title': 'Satis Fitness Coach',
     },
     body: JSON.stringify({
       model: model || 'meta-llama/llama-3.3-70b-instruct:free',

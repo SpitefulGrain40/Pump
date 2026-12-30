@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { X, Plus } from 'lucide-react';
+import { XIcon, PlusIcon } from '@phosphor-icons/react';
 import { useLocalStorage } from '../hooks/useLocalStorage';
 import { useNutritionLogs } from '../hooks/useNutritionLogs';
 import { suggestTimes, DEFAULT_TIMES, MAX_TIMES } from '../utils/reminders';
@@ -8,8 +8,8 @@ import {
 } from '../services/reminders';
 
 const PROBLEMS = {
-  unsupported: "This browser can't receive notifications. On iPhone, add Pump to your home screen first and open it from there.",
-  blocked: 'Notifications are blocked for Pump. Allow them in your phone or browser settings, then try again.',
+  unsupported: "This browser can't receive notifications. On iPhone, add Satis to your home screen first and open it from there.",
+  blocked: 'Notifications are blocked for Satis. Allow them in your phone or browser settings, then try again.',
   offline: "Couldn't reach the reminder server. Try again.",
   no_worker: "The app isn't ready yet. Close it, reopen it and try again.",
   too_soon: 'A test was just sent. Wait half a minute before another.',
@@ -66,18 +66,18 @@ export default function ReminderSettings() {
               type="time"
               value={time}
               onChange={(e) => e.target.value && change(times.map((t, j) => (j === i ? e.target.value : t)))}
-              className="flex-1 bg-surface border border-border rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-accent"
+              className="flex-1 bg-surface border border-border-strong rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-accent"
             />
             {times.length > 1 && (
               <button onClick={() => change(times.filter((_, j) => j !== i))} className="p-2 text-text-muted" aria-label="Remove time">
-                <X size={16} />
+                <XIcon size={16} />
               </button>
             )}
           </div>
         ))}
         {times.length < MAX_TIMES && (
           <button onClick={() => change([...times, '16:00'])} className="flex items-center gap-1 text-sm text-accent">
-            <Plus size={16} /> Add a time
+            <PlusIcon size={16} /> Add a time
           </button>
         )}
       </div>

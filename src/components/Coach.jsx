@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
 import { differenceInDays, format, subDays, parseISO } from 'date-fns';
-import { Send, Loader2, Sparkles, AlertCircle, Search, X, Image, Link, ChevronDown, ChevronRight, Settings, Camera } from 'lucide-react';
+import { PaperPlaneTiltIcon, SpinnerGapIcon, SparkleIcon, WarningCircleIcon, MagnifyingGlassIcon, XIcon, ImageIcon, LinkSimpleIcon, CaretDownIcon, CaretRightIcon, GearIcon, CameraIcon } from '@phosphor-icons/react';
 import { useLocalStorage } from '../hooks/useLocalStorage';
 import { useSettings } from '../hooks/useSettings';
 import { useUserProfile } from '../hooks/useUserProfile';
@@ -55,17 +55,17 @@ function extractUrls(text) {
 function CollapsibleUrlContent({ url, content }) {
   const [isOpen, setIsOpen] = useState(false);
   return (
-    <div className="mt-2 rounded-lg overflow-hidden bg-black/20">
+    <div className="mt-2 rounded-lg overflow-hidden bg-bg/20">
       <button
         onClick={() => setIsOpen(!isOpen)}
         className="w-full flex items-center gap-2 px-3 py-2 text-left text-xs"
       >
-        {isOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
-        <Link size={12} />
+        {isOpen ? <CaretDownIcon size={14} /> : <CaretRightIcon size={14} />}
+        <LinkSimpleIcon size={12} />
         <span className="truncate flex-1 opacity-90">{url}</span>
       </button>
       {isOpen && (
-        <div className="px-3 py-2 text-xs opacity-80 max-h-48 overflow-y-auto whitespace-pre-wrap bg-black/10">
+        <div className="px-3 py-2 text-xs opacity-80 max-h-48 overflow-y-auto whitespace-pre-wrap bg-bg/10">
           {content}
         </div>
       )}
@@ -344,7 +344,7 @@ export default function Coach() {
             executed.push(`✓ Profile updated: ${updatedFields.join(', ')}`);
           }
           if (cmd.data.onboardingComplete) {
-            executed.push(`✓ Onboarding complete! Welcome to Pump! 🎉`);
+            executed.push(`✓ Onboarding complete! Welcome to Satis! 🎉`);
           }
         } else if (cmd.type === 'SAVE_MEMORY' && cmd.data.content) {
           const memory = {
@@ -720,7 +720,7 @@ export default function Coach() {
       }
       if (line.startsWith('✓')) {
         return (
-          <div key={i} className="text-accent text-sm mt-2">
+          <div key={i} className="text-success text-sm mt-2">
             {line}
           </div>
         );
@@ -756,8 +756,8 @@ export default function Coach() {
       <div className="p-4 border-b border-border">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <Sparkles size={20} className="text-accent" />
-            <h1 className="text-lg font-semibold">Coach</h1>
+            <SparkleIcon size={20} className="text-accent" />
+            <h1 className="text-lg">Coach</h1>
           </div>
           <div className="flex items-center gap-2">
             <button
@@ -770,7 +770,7 @@ export default function Coach() {
                   persistMessages([]);
                 }
               }}
-              className="px-2 py-1 rounded bg-red-600 text-white text-xs"
+              className="px-2 py-1 rounded bg-danger text-bg text-xs"
             >
               Clear
             </button>
@@ -779,13 +779,13 @@ export default function Coach() {
               className="p-2 rounded-lg text-text-muted hover:text-text"
               title="Edit Coach persona"
             >
-              <Settings size={18} />
+              <GearIcon size={18} />
             </button>
             <button
               onClick={() => setIsSearching(!isSearching)}
               className={`p-2 rounded-lg ${isSearching ? 'bg-accent text-bg' : 'text-text-muted hover:text-text'}`}
             >
-              <Search size={20} />
+              <MagnifyingGlassIcon size={20} />
             </button>
           </div>
         </div>
@@ -796,7 +796,7 @@ export default function Coach() {
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search chat history..."
-              className="flex-1 bg-surface border border-border rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-accent"
+              className="flex-1 bg-surface border border-border-strong rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-accent"
               autoFocus
             />
             {searchQuery && (
@@ -804,7 +804,7 @@ export default function Coach() {
                 onClick={() => setSearchQuery('')}
                 className="p-2 text-text-muted hover:text-text"
               >
-                <X size={18} />
+                <XIcon size={18} />
               </button>
             )}
           </div>
@@ -825,7 +825,7 @@ export default function Coach() {
       <div ref={messagesContainerRef} className="flex-1 overflow-y-auto p-4 space-y-4">
         {messages.length === 0 && !isLoading && (
           <div className="text-center text-text-muted py-8">
-            <Sparkles size={40} className="mx-auto mb-3 opacity-50" />
+            <SparkleIcon size={40} className="mx-auto mb-3 opacity-50" />
             <p className="text-sm font-medium text-text">Hey {profile.name?.split(' ')[0] || 'there'}!</p>
             <p className="text-sm mt-1">I'm your fitness coach. Ready to create your workout plan?</p>
             <p className="text-sm">Tap a suggestion below or ask me anything.</p>
@@ -876,9 +876,9 @@ export default function Coach() {
         {fetchingUrls && (
           <div className="flex justify-start">
             <div className="bg-surface rounded-2xl rounded-bl-sm px-4 py-3 flex items-center gap-2">
-              <Link size={16} className="text-accent" />
+              <LinkSimpleIcon size={16} className="text-accent" />
               <span className="text-sm text-text-muted">Fetching link content...</span>
-              <Loader2 size={16} className="animate-spin text-accent" />
+              <SpinnerGapIcon size={16} className="animate-spin text-accent" />
             </div>
           </div>
         )}
@@ -886,14 +886,14 @@ export default function Coach() {
         {isLoading && !fetchingUrls && (
           <div className="flex justify-start">
             <div className="bg-surface rounded-2xl rounded-bl-sm px-4 py-3">
-              <Loader2 size={20} className="animate-spin text-accent" />
+              <SpinnerGapIcon size={20} className="animate-spin text-accent" />
             </div>
           </div>
         )}
 
         {error && (
-          <div className="flex items-center gap-2 bg-danger/20 text-danger p-3 rounded-lg text-sm">
-            <AlertCircle size={18} />
+          <div className="flex items-center gap-2 bg-danger/20 text-text-strong p-3 rounded-lg text-sm">
+            <WarningCircleIcon size={18} />
             {error}
           </div>
         )}
@@ -943,9 +943,9 @@ export default function Coach() {
             />
             <button
               onClick={() => setPendingImage(null)}
-              className="absolute -top-2 -right-2 bg-danger text-white rounded-full p-1"
+              className="absolute -top-2 -right-2 bg-danger text-bg rounded-full p-1"
             >
-              <X size={14} />
+              <XIcon size={14} />
             </button>
           </div>
         )}
@@ -956,7 +956,7 @@ export default function Coach() {
             title="Take photo"
             className="bg-surface border border-border p-3 rounded-xl text-text-muted hover:text-text disabled:opacity-50 shrink-0"
           >
-            <Camera size={20} />
+            <CameraIcon size={20} />
           </button>
           <button
             onClick={() => fileInputRef.current?.click()}
@@ -964,7 +964,7 @@ export default function Coach() {
             title="Choose from gallery"
             className="bg-surface border border-border p-3 rounded-xl text-text-muted hover:text-text disabled:opacity-50 shrink-0"
           >
-            <Image size={20} />
+            <ImageIcon size={20} />
           </button>
           {/* Separate inputs so the camera capture hint stays on its own button.
               Toggling capture via removeAttribute (like MealLogger does) is fragile —
@@ -999,7 +999,7 @@ export default function Coach() {
               }
             }}
             placeholder={pendingImage ? "Add a message..." : "Ask Coach anything..."}
-            className="flex-1 bg-surface border border-border rounded-xl px-4 py-3 focus:outline-none focus:border-accent resize-none overflow-hidden"
+            className="flex-1 bg-surface border border-border-strong rounded-xl px-4 py-3 focus:outline-none focus:border-accent resize-none overflow-hidden"
             disabled={isLoading}
             rows={1}
             style={{ minHeight: '48px', maxHeight: '150px' }}
@@ -1009,19 +1009,19 @@ export default function Coach() {
             disabled={(!input.trim() && !pendingImage) || isLoading}
             className="bg-accent text-bg p-3 rounded-xl disabled:opacity-50 shrink-0"
           >
-            <Send size={20} />
+            <PaperPlaneTiltIcon size={20} />
           </button>
         </div>
       </div>
 
       {/* System prompt editor */}
       {showPromptEditor && (
-        <div className="fixed inset-0 z-[80] bg-black/60 flex items-end">
+        <div className="fixed inset-0 z-[80] bg-scrim flex items-end">
           <div className="bg-surface w-full rounded-t-2xl p-4 max-h-[80vh] flex flex-col">
             <div className="flex items-center justify-between mb-3">
-              <h2 className="font-semibold">Coach Persona</h2>
+              <h2>Coach Persona</h2>
               <button onClick={() => setShowPromptEditor(false)} className="p-1 text-text-muted">
-                <X size={20} />
+                <XIcon size={20} />
               </button>
             </div>
             <p className="text-xs text-text-muted mb-3">
@@ -1030,7 +1030,7 @@ export default function Coach() {
             <textarea
               value={promptDraft}
               onChange={e => setPromptDraft(e.target.value)}
-              className="flex-1 bg-bg border border-border rounded-xl p-3 text-sm resize-none focus:outline-none focus:border-accent font-mono"
+              className="flex-1 bg-bg border border-border-strong rounded-xl p-3 text-sm resize-none focus:outline-none focus:border-accent font-mono"
               rows={12}
               placeholder="Leave empty to use the default context-aware system prompt..."
             />

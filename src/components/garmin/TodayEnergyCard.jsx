@@ -1,5 +1,5 @@
 import { format, parseISO } from 'date-fns';
-import { Activity, RefreshCw } from 'lucide-react';
+import { PulseIcon, ArrowsClockwiseIcon } from '@phosphor-icons/react';
 import { useGarmin } from '../../hooks/useGarmin';
 import { todayOutlook } from '../../utils/energy';
 
@@ -9,7 +9,7 @@ function Figure({ label, value, note }) {
   return (
     <div>
       <div className="text-xs text-text-muted">{label}</div>
-      <div className="text-xl font-bold">{value}</div>
+      <div className="text-xl font-serif">{value}</div>
       {note && <div className="text-xs text-text-muted">{note}</div>}
     </div>
   );
@@ -28,11 +28,11 @@ export default function TodayEnergyCard({ eaten, eatTarget }) {
     <div className="bg-surface rounded-xl p-4">
       <div className="flex items-center justify-between mb-3">
         <div className="flex items-center gap-2">
-          <Activity size={20} className="text-accent" />
+          <PulseIcon size={20} className="text-accent" />
           <span className="font-medium">Today's energy</span>
         </div>
         <button onClick={refresh} disabled={isLoading} className="p-1 text-text-muted" aria-label="Refresh Garmin data">
-          <RefreshCw size={16} className={isLoading ? 'animate-spin' : ''} />
+          <ArrowsClockwiseIcon size={16} className={isLoading ? 'animate-spin' : ''} />
         </button>
       </div>
 

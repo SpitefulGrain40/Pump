@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { format } from 'date-fns';
-import { ClipboardCheck } from 'lucide-react';
+import { CalendarCheckIcon } from '@phosphor-icons/react';
 import { useCheckin } from '../hooks/useCheckin';
 import { useNutritionLogs } from '../hooks/useNutritionLogs';
 import { isCheckinDue, CHECKIN_REQUEST } from '../utils/checkin';
@@ -25,7 +25,7 @@ export default function CheckinCard({ onOpenCoach }) {
   return (
     <div className="bg-surface rounded-xl p-4 border border-accent/40">
       <div className="flex items-center gap-2 mb-1">
-        <ClipboardCheck size={20} className="text-accent" />
+        <CalendarCheckIcon size={20} className="text-accent" />
         <span className="font-medium">{active ? 'Goal check-in in progress' : 'Goal check-in due'}</span>
       </div>
       <p className="text-sm text-text-muted mb-3">

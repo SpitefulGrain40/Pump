@@ -1,5 +1,5 @@
 import { useState, useMemo } from 'react';
-import { Flame, Beef, Dumbbell, Plus, Scale, Ruler, UserCircle, ChevronRight, ChevronDown, Trash2, Download, X, TrendingDown, Trophy, Calendar } from 'lucide-react';
+import { FlameIcon, BowlFoodIcon, BarbellIcon, PlusIcon, ScalesIcon, RulerIcon, UserCircleIcon, CaretRightIcon, CaretDownIcon, TrashIcon, DownloadSimpleIcon, XIcon, TrendDownIcon, TrophyIcon, CalendarBlankIcon } from '@phosphor-icons/react';
 import { Line, Bar } from 'react-chartjs-2';
 import {
   Chart as ChartJS, CategoryScale, LinearScale, PointElement,
@@ -24,6 +24,7 @@ import GoalCard from './GoalCard';
 import CheckinCard from './CheckinCard';
 import SecondaryMetricStrip from './SecondaryMetricStrip';
 import { useMeasurementHistory } from '../hooks/useMeasurementHistory';
+import { PALETTE, METRIC_COLORS, TARGET_COLOR, fade } from '../utils/palette';
 
 ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, BarElement, Title, Tooltip, Legend, Filler);
 
@@ -32,8 +33,8 @@ const chartOptions = {
   maintainAspectRatio: false,
   plugins: { legend: { display: false } },
   scales: {
-    x: { grid: { color: '#1f1f1f' }, ticks: { color: '#a1a1aa', font: { size: 10 } } },
-    y: { grid: { color: '#1f1f1f' }, ticks: { color: '#a1a1aa', font: { size: 10 } } },
+    x: { grid: { color: PALETTE.border }, ticks: { color: PALETTE.textSecondary, font: { size: 10 } } },
+    y: { grid: { color: PALETTE.border }, ticks: { color: PALETTE.textSecondary, font: { size: 10 } } },
   },
 };
 
@@ -63,13 +64,13 @@ export default function Dashboard({ onNavigate, onOpenCoach }) {
     return (
       <div className="p-4 space-y-4">
         <header className="mb-6">
-          <h1 className="text-2xl font-bold text-text">PUMP</h1>
+          <h1 className="text-2xl">Satis</h1>
           <p className="text-text-muted text-sm">{format(new Date(), 'EEEE, MMM d')}</p>
         </header>
 
         <div className="bg-surface rounded-xl p-6 text-center">
-          <UserCircle size={48} className="mx-auto mb-4 text-accent opacity-50" />
-          <h2 className="text-lg font-semibold mb-2">Welcome to Pump!</h2>
+          <UserCircleIcon size={48} className="mx-auto mb-4 text-accent opacity-50" />
+          <h2 className="text-lg mb-2">Welcome to Satis!</h2>
           <p className="text-text-muted text-sm mb-4">
             Let's set up your fitness profile so I can help you reach your goals.
           </p>
@@ -138,9 +139,9 @@ export default function Dashboard({ onNavigate, onOpenCoach }) {
     return {
       labels: last14.map(e => format(parseISO(e.date), 'MMM d')),
       datasets: [
-        { label: 'Weight', data: last14.map(e => e.weight), borderColor: '#22c55e', backgroundColor: 'rgba(34,197,94,0.1)', fill: true, tension: 0.3, pointRadius: 4, pointBackgroundColor: '#22c55e' },
+        { label: 'Weight', data: last14.map(e => e.weight), borderColor: METRIC_COLORS.weight, backgroundColor: fade(METRIC_COLORS.weight, 0.1), fill: true, tension: 0.3, pointRadius: 4, pointBackgroundColor: METRIC_COLORS.weight },
         ...(weightTarget != null
-          ? [{ label: 'Target', data: last14.map(() => weightTarget), borderColor: '#3b82f6', borderDash: [5, 5], pointRadius: 0 }]
+          ? [{ label: 'Target', data: last14.map(() => weightTarget), borderColor: TARGET_COLOR, borderDash: [5, 5], pointRadius: 0 }]
           : []),
       ],
     };
@@ -158,10 +159,10 @@ export default function Dashboard({ onNavigate, onOpenCoach }) {
       datasets: [{
         label: 'Calories', data: days.map(d => d.calories),
         backgroundColor: days.map(d => {
-          if (d.calories === 0) return '#1f1f1f';
-          if (d.calories < (profile.calorieTarget?.min || 2000)) return '#3b82f6';
-          if (d.calories <= (profile.calorieTarget?.max || 2400)) return '#22c55e';
-          return '#ef4444';
+          if (d.calories === 0) return PALETTE.border;
+          if (d.calories < (profile.calorieTarget?.min || 2000)) return PALETTE.slate;
+          if (d.calories <= (profile.calorieTarget?.max || 2400)) return PALETTE.success;
+          return PALETTE.danger;
         }),
         borderRadius: 4,
       }],
@@ -201,7 +202,7 @@ export default function Dashboard({ onNavigate, onOpenCoach }) {
 
     if (!targetMin) return 'text-text';
     if (todaysTotals.calories < targetMin) return 'text-info';
-    if (todaysTotals.calories <= targetMax) return 'text-accent';
+    if (todaysTotals.calories <= targetMax) return 'text-success';
     return 'text-danger';
   };
 
@@ -209,7 +210,7 @@ export default function Dashboard({ onNavigate, onOpenCoach }) {
     // Use schedule-specific target, then profile min
     const targetMin = todaySchedule?.protein || profile.proteinTarget?.min;
     if (!targetMin) return 'text-text';
-    if (todaysTotals.protein >= targetMin) return 'text-accent';
+    if (todaysTotals.protein >= targetMin) return 'text-success';
     if (todaysTotals.protein >= targetMin * 0.8) return 'text-warning';
     return 'text-text-muted';
   };
@@ -218,8 +219,8 @@ export default function Dashboard({ onNavigate, onOpenCoach }) {
     <div className="p-4 space-y-4">
       <header className="flex items-center justify-between mb-6">
         <div>
-          <h1 className="text-2xl font-bold text-text">
-            {profile.name ? `Hey, ${profile.name.split(' ')[0]}!` : 'PUMP'}
+          <h1 className="text-2xl">
+            {profile.name ? `Hey, ${profile.name.split(' ')[0]}!` : 'Satis'}
           </h1>
           <p className="text-text-muted text-sm">{format(new Date(), 'EEEE, MMM d')}</p>
         </div>
@@ -227,7 +228,7 @@ export default function Dashboard({ onNavigate, onOpenCoach }) {
           onClick={() => setShowWeightModal(true)}
           className="flex items-center gap-2 bg-surface-light px-3 py-2 rounded-lg text-sm"
         >
-          <Scale size={16} />
+          <ScalesIcon size={16} />
           <span className="font-medium">{currentWeight} kg</span>
         </button>
       </header>
@@ -236,10 +237,10 @@ export default function Dashboard({ onNavigate, onOpenCoach }) {
       {needsBackupReminder() && !backupDismissed && (
         <div className="bg-warning/20 border border-warning/30 rounded-xl p-3 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <Download size={20} className="text-warning" />
+            <DownloadSimpleIcon size={20} className="text-warning" />
             <div>
               <div className="text-sm font-medium">Weekly backup reminder</div>
-              <div className="text-xs text-text-muted">Keep your data safe</div>
+              <div className="text-xs text-text">Keep your data safe</div>
             </div>
           </div>
           <div className="flex items-center gap-2">
@@ -256,7 +257,7 @@ export default function Dashboard({ onNavigate, onOpenCoach }) {
               onClick={() => setBackupDismissed(true)}
               className="p-1.5 text-text-muted"
             >
-              <X size={18} />
+              <XIcon size={18} />
             </button>
           </div>
         </div>
@@ -288,7 +289,7 @@ export default function Dashboard({ onNavigate, onOpenCoach }) {
           <div className="bg-surface rounded-xl p-4">
             <div className="grid grid-cols-3 gap-4 text-center">
               <div>
-                <div className="text-lg font-bold text-accent">{displayedBF}%</div>
+                <div className="text-lg font-serif text-clay-deep">{displayedBF}%</div>
                 <div className="text-xs text-text-muted">
                   Body Fat{
                     source === 'navy' ? ' (Navy)'
@@ -304,11 +305,11 @@ export default function Dashboard({ onNavigate, onOpenCoach }) {
                 )}
               </div>
               <div>
-                <div className="text-lg font-bold text-info">{profile.tdee || '--'}</div>
+                <div className="text-lg font-serif text-info">{profile.tdee || '--'}</div>
                 <div className="text-xs text-text-muted">TDEE</div>
               </div>
               <div>
-                <div className="text-lg font-bold text-warning">
+                <div className="text-lg font-serif text-warning">
                   {currentWeight !== '--' && displayedBF
                     ? Math.round(currentWeight * (1 - displayedBF / 100) * 10) / 10
                     : '--'}
@@ -324,11 +325,11 @@ export default function Dashboard({ onNavigate, onOpenCoach }) {
       <div className="bg-surface rounded-xl p-4">
         <div className="flex items-center justify-between mb-3">
           <div className="flex items-center gap-2">
-            <Dumbbell size={20} className="text-info" />
+            <BarbellIcon size={20} className="text-info" />
             <span className="font-medium">{todayWorkoutLabel || 'No workout scheduled'}</span>
           </div>
           {todaysWorkoutLog?.completedAt && (
-            <span className="text-xs bg-accent/20 text-accent px-2 py-1 rounded">Done</span>
+            <span className="text-xs bg-success/20 text-success px-2 py-1 rounded">Done</span>
           )}
         </div>
         {todayTemplate && todayTemplate.exercises.length > 0 ? (
@@ -384,10 +385,10 @@ export default function Dashboard({ onNavigate, onOpenCoach }) {
         {/* Calories */}
         <div className="bg-surface rounded-xl p-4">
           <div className="flex items-center gap-2 mb-2">
-            <Flame size={18} className="text-warning" />
+            <FlameIcon size={18} className="text-warning" />
             <span className="text-sm text-text-muted">Calories</span>
           </div>
-          <div className={`text-2xl font-bold ${getCalorieColor()}`}>
+          <div className={`text-2xl font-serif ${getCalorieColor()}`}>
             {todaysTotals.calories}
           </div>
           <div className="text-xs text-text-muted mb-2">/ {calorieTarget} kcal</div>
@@ -404,16 +405,16 @@ export default function Dashboard({ onNavigate, onOpenCoach }) {
         {/* Protein */}
         <div className="bg-surface rounded-xl p-4">
           <div className="flex items-center gap-2 mb-2">
-            <Beef size={18} className="text-accent" />
+            <BowlFoodIcon size={18} className="text-clay" />
             <span className="text-sm text-text-muted">Protein</span>
           </div>
-          <div className={`text-2xl font-bold ${getProteinColor()}`}>
+          <div className={`text-2xl font-serif ${getProteinColor()}`}>
             {todaysTotals.protein}g
           </div>
           <div className="text-xs text-text-muted mb-2">/ {proteinTarget}g</div>
           <div className="w-full bg-border rounded-full h-1.5">
             <div
-              className="bg-accent h-1.5 rounded-full transition-all"
+              className="bg-clay h-1.5 rounded-full transition-all"
               style={{ width: `${proteinPercent}%` }}
             />
           </div>
@@ -425,14 +426,14 @@ export default function Dashboard({ onNavigate, onOpenCoach }) {
         <div className="bg-surface rounded-xl p-4">
           <div className="flex items-center justify-between mb-3">
             <div className="flex items-center gap-2">
-              <Flame size={18} className="text-warning" />
+              <FlameIcon size={18} className="text-warning" />
               <span className="font-medium">Today's Meals</span>
             </div>
             <button
               onClick={() => onNavigate('nutrition')}
               className="flex items-center gap-1 text-xs text-text-muted"
             >
-              View all <ChevronRight size={14} />
+              View all <CaretRightIcon size={14} />
             </button>
           </div>
           <div className="space-y-2">
@@ -455,7 +456,7 @@ export default function Dashboard({ onNavigate, onOpenCoach }) {
                     onClick={() => removeMeal(meal.id)}
                     className="p-1 text-text-muted hover:text-danger"
                   >
-                    <Trash2 size={14} />
+                    <TrashIcon size={14} />
                   </button>
                 </div>
               </div>
@@ -471,7 +472,7 @@ export default function Dashboard({ onNavigate, onOpenCoach }) {
           className="bg-surface rounded-xl p-4 flex items-center gap-3"
         >
           <div className="w-10 h-10 bg-warning/20 rounded-full flex items-center justify-center shrink-0">
-            <Plus size={20} className="text-warning" />
+            <PlusIcon size={20} className="text-warning" />
           </div>
           <span className="text-sm font-medium">Log Meal</span>
         </button>
@@ -481,7 +482,7 @@ export default function Dashboard({ onNavigate, onOpenCoach }) {
           className="bg-surface rounded-xl p-4 flex items-center gap-3"
         >
           <div className="w-10 h-10 bg-accent/20 rounded-full flex items-center justify-center shrink-0">
-            <Scale size={20} className="text-accent" />
+            <ScalesIcon size={20} className="text-accent" />
           </div>
           <span className="text-sm font-medium">Weigh In</span>
         </button>
@@ -491,7 +492,7 @@ export default function Dashboard({ onNavigate, onOpenCoach }) {
           className="bg-surface rounded-xl p-4 flex items-center gap-3"
         >
           <div className="w-10 h-10 bg-info/20 rounded-full flex items-center justify-center shrink-0">
-            <Ruler size={20} className="text-info" />
+            <RulerIcon size={20} className="text-info" />
           </div>
           <span className="text-sm font-medium">Measurements</span>
         </button>
@@ -504,13 +505,13 @@ export default function Dashboard({ onNavigate, onOpenCoach }) {
           className="w-full flex items-center justify-between p-4"
         >
           <div className="flex items-center gap-2">
-            <TrendingDown size={18} className="text-accent" />
+            <TrendDownIcon size={18} className="text-accent" />
             <span className="font-medium">Progress</span>
             <span className="text-xs text-text-muted ml-1">
               {weightLost > 0 ? `−${weightLost.toFixed(1)} kg` : ''}{streak > 0 ? ` · ${streak}d streak` : ''}
             </span>
           </div>
-          <ChevronDown size={18} className={`text-text-muted transition-transform ${progressOpen ? 'rotate-180' : ''}`} />
+          <CaretDownIcon size={18} className={`text-text-muted transition-transform ${progressOpen ? 'rotate-180' : ''}`} />
         </button>
 
         {progressOpen && (
@@ -519,18 +520,18 @@ export default function Dashboard({ onNavigate, onOpenCoach }) {
             <div className="grid grid-cols-2 gap-3">
               <div className="bg-bg rounded-xl p-3">
                 <div className="flex items-center gap-2 mb-1">
-                  <TrendingDown size={14} className="text-accent" />
+                  <TrendDownIcon size={14} className="text-accent" />
                   <span className="text-xs text-text-muted">Lost</span>
                 </div>
-                <div className="text-xl font-bold text-accent">{weightLost.toFixed(1)} kg</div>
+                <div className="text-xl font-serif text-accent">{weightLost.toFixed(1)} kg</div>
                 <div className="text-xs text-text-muted">{progress.toFixed(0)}% to goal</div>
               </div>
               <div className="bg-bg rounded-xl p-3">
                 <div className="flex items-center gap-2 mb-1">
-                  <Calendar size={14} className="text-info" />
+                  <CalendarBlankIcon size={14} className="text-info" />
                   <span className="text-xs text-text-muted">Streak</span>
                 </div>
-                <div className="text-xl font-bold text-info">{streak} days</div>
+                <div className="text-xl font-serif text-info">{streak} days</div>
                 <div className="text-xs text-text-muted">{completedCount} this month</div>
               </div>
             </div>
@@ -560,7 +561,7 @@ export default function Dashboard({ onNavigate, onOpenCoach }) {
               <div className="text-xs text-text-muted mb-2">Workouts (30 days)</div>
               <div className="grid grid-cols-10 gap-1">
                 {workoutDays.map((day, i) => (
-                  <div key={i} title={day.date} className={`aspect-square rounded-sm ${day.hasWorkout ? 'bg-accent' : day.wasScheduled ? 'bg-danger/50' : 'bg-border'}`} />
+                  <div key={i} title={day.date} className={`aspect-square rounded-sm ${day.hasWorkout ? 'bg-success' : day.wasScheduled ? 'bg-danger/50' : 'bg-border'}`} />
                 ))}
               </div>
             </div>
@@ -569,7 +570,7 @@ export default function Dashboard({ onNavigate, onOpenCoach }) {
             {prList.length > 0 && (
               <div>
                 <div className="flex items-center gap-2 mb-2">
-                  <Trophy size={14} className="text-warning" />
+                  <TrophyIcon size={14} className="text-warning" />
                   <span className="text-xs text-text-muted">Personal Records</span>
                 </div>
                 <div className="space-y-1">

@@ -1,4 +1,5 @@
 import { format } from 'date-fns';
+import { PALETTE, TARGET_COLOR } from '../../utils/palette';
 
 const W = 320;
 const H = 132;
@@ -82,10 +83,10 @@ export default function ForecastChart({
     <div>
       <svg viewBox={`0 0 ${W} ${H}`} width="100%" style={{ overflow: 'visible' }}>
         {/* Y-axis labels (top = max, bottom = min) */}
-        <text x={PAD.left - 4} y={PAD.top + 4} fill="#71717a" fontSize="8" textAnchor="end">
+        <text x={PAD.left - 4} y={PAD.top + 4} fill={PALETTE.textSecondary} fontSize="8" textAnchor="end">
           {fmt(maxVal)}
         </text>
-        <text x={PAD.left - 4} y={PAD.top + CHART_H} fill="#71717a" fontSize="8" textAnchor="end">
+        <text x={PAD.left - 4} y={PAD.top + CHART_H} fill={PALETTE.textSecondary} fontSize="8" textAnchor="end">
           {fmt(minVal)}
         </text>
 
@@ -95,27 +96,27 @@ export default function ForecastChart({
             key={f}
             x1={PAD.left} y1={PAD.top + f * CHART_H}
             x2={W - PAD.right} y2={PAD.top + f * CHART_H}
-            stroke="#2a2a2a" strokeWidth="1"
+            stroke={PALETTE.border} strokeWidth="1"
           />
         ))}
 
         {/* Today marker */}
         <line
           x1={xNow} y1={PAD.top} x2={xNow} y2={PAD.top + CHART_H}
-          stroke="#555" strokeWidth="1" strokeDasharray="3 3"
+          stroke={PALETTE.textDim} strokeWidth="1" strokeDasharray="3 3"
         />
-        <text x={xNow} y={PAD.top + CHART_H + 10} fill="#71717a" fontSize="8" textAnchor="middle">today</text>
-        <text x={PAD.left} y={PAD.top + CHART_H + 10} fill="#52525b" fontSize="8" textAnchor="start">8 wks ago</text>
-        <text x={W - PAD.right} y={PAD.top + CHART_H + 10} fill="#52525b" fontSize="8" textAnchor="end">+9 wks</text>
+        <text x={xNow} y={PAD.top + CHART_H + 10} fill={PALETTE.textSecondary} fontSize="8" textAnchor="middle">today</text>
+        <text x={PAD.left} y={PAD.top + CHART_H + 10} fill={PALETTE.textSecondary} fontSize="8" textAnchor="start">8 wks ago</text>
+        <text x={W - PAD.right} y={PAD.top + CHART_H + 10} fill={PALETTE.textSecondary} fontSize="8" textAnchor="end">+9 wks</text>
 
         {/* Goal line + label */}
         {goalY != null && (
           <>
             <line
               x1={PAD.left} y1={goalY} x2={W - PAD.right} y2={goalY}
-              stroke={s.color} strokeWidth="1" strokeDasharray="4 4" opacity="0.5"
+              stroke={TARGET_COLOR} strokeWidth="1" strokeDasharray="4 4" opacity="0.5"
             />
-            <text x={W - PAD.right} y={goalY - 3} fill={s.color} fontSize="8" textAnchor="end">
+            <text x={W - PAD.right} y={goalY - 3} fill={TARGET_COLOR} fontSize="8" textAnchor="end">
               goal {fmt(s.goalValue)}
             </text>
           </>
@@ -141,12 +142,12 @@ export default function ForecastChart({
       </svg>
 
       {noForecastReason ? (
-        <div className="mt-2 px-3 py-2 rounded-lg text-xs text-text-muted" style={{ background: '#141414' }}>
+        <div className="mt-2 px-3 py-2 rounded-lg text-xs text-text-muted" style={{ background: PALETTE.page }}>
           {noForecastReason}
         </div>
       ) : (
         s.weeksToGoal != null && (
-          <div className="mt-2 px-3 py-2 rounded-lg text-xs" style={{ background: '#0d2818', color: '#4ade80' }}>
+          <div className="mt-2 px-3 py-2 rounded-lg text-xs" style={{ background: PALETTE.page, color: PALETTE.success }}>
             At this rate you'll reach {goalLabel} in ~{s.weeksToGoal} weeks
             {s.interceptDate && ` — around ${format(s.interceptDate, 'd MMM')}`}
           </div>

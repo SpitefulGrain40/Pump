@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { X, Check, Trophy, Play, Pause, RotateCcw, MessageCircle, ChevronDown, SkipForward } from 'lucide-react';
+import { XIcon, CheckIcon, TrophyIcon, PlayIcon, PauseIcon, ArrowCounterClockwiseIcon, ChatCircleIcon, CaretDownIcon, SkipForwardIcon } from '@phosphor-icons/react';
 import { useWorkoutLogs } from '../hooks/useWorkoutLogs';
 import { useLocalStorage } from '../hooks/useLocalStorage';
 import { formatWorkoutPrompt, markSessionComplete, findReplaceableLog, applyPendingInputs } from '../utils/workoutSession';
@@ -218,18 +218,18 @@ export default function WorkoutLogger({ workout, onClose, onOpenCoach }) {
 
   if (isComplete) {
     return (
-      <div className="fixed inset-0 bg-black flex items-center justify-center z-[70] p-4">
+      <div className="fixed inset-0 bg-bg flex items-center justify-center z-[70] p-4">
         <div className="bg-surface rounded-2xl w-full max-w-sm p-6 text-center">
-          <div className="w-16 h-16 bg-accent/20 rounded-full flex items-center justify-center mx-auto mb-4">
-            <Check size={32} className="text-accent" />
+          <div className="w-16 h-16 bg-success/20 rounded-full flex items-center justify-center mx-auto mb-4">
+            <CheckIcon size={32} className="text-success" />
           </div>
-          <h2 className="text-xl font-bold mb-2">Workout Complete!</h2>
+          <h2 className="text-xl mb-2">Workout Complete!</h2>
           <p className="text-text-muted mb-4">{workout.name}</p>
 
           {newPRs.length > 0 && (
             <div className="bg-warning/20 rounded-lg p-4 mb-4">
               <div className="flex items-center justify-center gap-2 text-warning mb-2">
-                <Trophy size={20} />
+                <TrophyIcon size={20} />
                 <span className="font-semibold">New PRs!</span>
               </div>
               {newPRs.map((pr, i) => (
@@ -247,7 +247,7 @@ export default function WorkoutLogger({ workout, onClose, onOpenCoach }) {
               onClick={handleAskCoach}
               className="w-full bg-accent text-bg py-3 rounded-lg font-semibold flex items-center justify-center gap-2 mb-2"
             >
-              <MessageCircle size={18} />
+              <ChatCircleIcon size={18} />
               Ask Coach for Analysis
             </button>
           )}
@@ -264,17 +264,17 @@ export default function WorkoutLogger({ workout, onClose, onOpenCoach }) {
   const totalSets = currentEx?.planned.sets || 0;
 
   return (
-    <div className="fixed inset-0 bg-black flex flex-col z-[70]">
-      <div className="bg-black p-4 flex items-center justify-between">
+    <div className="fixed inset-0 bg-bg flex flex-col z-[70]">
+      <div className="bg-bg p-4 flex items-center justify-between">
         <div>
-          <h2 className="font-semibold">{workout.name}</h2>
+          <h2>{workout.name}</h2>
           <p className="text-sm text-text-muted">
             Exercise {currentExercise + 1} of {exercises.length}
           </p>
         </div>
         <div className="flex items-center gap-2">
           <button onClick={onClose} className="text-text-muted hover:text-text">
-            <X size={24} />
+            <XIcon size={24} />
           </button>
         </div>
       </div>
@@ -284,18 +284,18 @@ export default function WorkoutLogger({ workout, onClose, onOpenCoach }) {
         <div className="bg-info/20 p-4 flex items-center justify-between">
           <span className="text-info font-medium">Rest</span>
           <div className="flex items-center gap-3">
-            <span className="text-2xl font-bold text-info">{formatTime(timer)}</span>
+            <span className="text-2xl font-serif text-info">{formatTime(timer)}</span>
             <button
               onClick={() => setIsTimerRunning(!isTimerRunning)}
               className="p-2 bg-info/30 rounded-full"
             >
-              {isTimerRunning ? <Pause size={18} /> : <Play size={18} />}
+              {isTimerRunning ? <PauseIcon size={18} /> : <PlayIcon size={18} />}
             </button>
             <button
               onClick={() => { setTimer(restTime); setIsTimerRunning(true); }}
               className="p-2 bg-info/30 rounded-full"
             >
-              <RotateCcw size={18} />
+              <ArrowCounterClockwiseIcon size={18} />
             </button>
           </div>
         </div>
@@ -304,9 +304,9 @@ export default function WorkoutLogger({ workout, onClose, onOpenCoach }) {
       <div className="flex-1 overflow-y-auto p-4">
         {currentEx && currentEx.skipped && (
           <div className="space-y-4 py-12 text-center">
-            <SkipForward size={48} className="mx-auto text-text-muted opacity-50" />
+            <SkipForwardIcon size={48} className="mx-auto text-text-muted opacity-50" />
             <div>
-              <h3 className="text-xl font-bold text-text-muted line-through">{currentEx.name}</h3>
+              <h3 className="text-xl text-text-muted line-through">{currentEx.name}</h3>
               <p className="text-text-muted text-sm mt-2">Skipped — will not be logged</p>
             </div>
             <button
@@ -320,7 +320,7 @@ export default function WorkoutLogger({ workout, onClose, onOpenCoach }) {
         {currentEx && !currentEx.skipped && (
           <div className="space-y-4">
             <div className="text-center mb-4">
-              <h3 className="text-xl font-bold">{currentEx.name}</h3>
+              <h3 className="text-xl">{currentEx.name}</h3>
               <p className="text-text-muted text-sm">
                 Coach: {currentEx.planned.sets}×{currentEx.planned.reps}
                 {currentEx.planned.weight > 0 && ` @ ${currentEx.planned.weight}kg`}
@@ -345,7 +345,7 @@ export default function WorkoutLogger({ workout, onClose, onOpenCoach }) {
                 <div
                   key={setIndex}
                   className={`grid grid-cols-[auto_1fr_1fr_1fr_auto] gap-2 items-center p-2 rounded-lg ${
-                    completed ? 'bg-accent/20' : 'bg-surface-light'
+                    completed ? 'bg-success/20' : 'bg-surface-light'
                   }`}
                 >
                   {/* Set Number */}
@@ -368,7 +368,7 @@ export default function WorkoutLogger({ workout, onClose, onOpenCoach }) {
                     value={getInputValue(currentExercise, setIndex, 'reps')}
                     onChange={(e) => handleValueChange(currentExercise, setIndex, 'reps', e.target.value)}
                     onBlur={() => handleValueBlur(currentExercise, setIndex, 'reps')}
-                    className="w-full bg-bg border border-border rounded px-2 py-1.5 text-center text-sm"
+                    className="w-full bg-bg border border-border-strong rounded px-2 py-1.5 text-center text-sm"
                   />
 
                   {/* Actual Weight */}
@@ -378,17 +378,17 @@ export default function WorkoutLogger({ workout, onClose, onOpenCoach }) {
                     value={getInputValue(currentExercise, setIndex, 'weight')}
                     onChange={(e) => handleValueChange(currentExercise, setIndex, 'weight', e.target.value)}
                     onBlur={() => handleValueBlur(currentExercise, setIndex, 'weight')}
-                    className="w-full bg-bg border border-border rounded px-2 py-1.5 text-center text-sm"
+                    className="w-full bg-bg border border-border-strong rounded px-2 py-1.5 text-center text-sm"
                   />
 
                   {/* Complete Checkbox */}
                   <button
                     onClick={() => handleSetComplete(currentExercise, setIndex)}
                     className={`w-10 h-10 rounded-full flex items-center justify-center ${
-                      completed ? 'bg-accent text-bg' : 'bg-border'
+                      completed ? 'bg-success text-on-success' : 'bg-border'
                     }`}
                   >
-                    {completed ? <Check size={20} /> : null}
+                    {completed ? <CheckIcon size={20} /> : null}
                   </button>
                 </div>
               ))}
@@ -403,7 +403,7 @@ export default function WorkoutLogger({ workout, onClose, onOpenCoach }) {
       </div>
 
       {/* Navigation */}
-      <div className="bg-black p-4 border-t border-border space-y-2">
+      <div className="bg-bg p-4 border-t border-border space-y-2">
         <div className="flex gap-3">
           <button
             onClick={() => setCurrentExercise(Math.max(0, currentExercise - 1))}
@@ -422,7 +422,7 @@ export default function WorkoutLogger({ workout, onClose, onOpenCoach }) {
               className="relative flex-1 py-3 bg-accent text-bg rounded-lg font-semibold overflow-hidden select-none touch-none"
             >
               <span
-                className="absolute inset-y-0 left-0 bg-black/25"
+                className="absolute inset-y-0 left-0 bg-bg/25"
                 style={{ width: `${holdProgress}%`, transition: holdProgress === 0 ? 'width 200ms ease-out' : 'none' }}
               />
               <span className="relative">{holdProgress > 0 ? 'Keep holding…' : 'Hold to Finish'}</span>
@@ -430,7 +430,7 @@ export default function WorkoutLogger({ workout, onClose, onOpenCoach }) {
           ) : (
             <button
               onClick={() => setCurrentExercise(Math.min(exercises.length - 1, currentExercise + 1))}
-              className="flex-1 py-3 bg-info text-white rounded-lg font-medium"
+              className="flex-1 py-3 bg-info text-bg rounded-lg font-medium"
             >
               Next
             </button>
@@ -441,7 +441,7 @@ export default function WorkoutLogger({ workout, onClose, onOpenCoach }) {
             onClick={() => handleSkipExercise(currentExercise)}
             className="w-full py-2 text-text-muted text-xs hover:text-text flex items-center justify-center gap-2"
           >
-            <SkipForward size={14} />
+            <SkipForwardIcon size={14} />
             Skip this exercise
           </button>
         )}
@@ -454,7 +454,7 @@ export default function WorkoutLogger({ workout, onClose, onOpenCoach }) {
           className="fixed bottom-20 right-4 z-[75] w-12 h-12 bg-accent rounded-full flex items-center justify-center shadow-lg"
           title="Ask Coach"
         >
-          <MessageCircle size={22} className="text-bg" />
+          <ChatCircleIcon size={22} className="text-bg" />
         </button>
       )}
 
@@ -466,7 +466,7 @@ export default function WorkoutLogger({ workout, onClose, onOpenCoach }) {
               onClick={() => setShowCoach(false)}
               className="p-2 text-text-muted hover:text-text rounded-lg"
             >
-              <ChevronDown size={22} />
+              <CaretDownIcon size={22} />
             </button>
             <span className="text-xs text-text-muted">Coach</span>
             <div className="w-10" />

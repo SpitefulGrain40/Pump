@@ -2,14 +2,15 @@ import { useState } from 'react';
 import { Line } from 'react-chartjs-2';
 import { format, parseISO } from 'date-fns';
 import { METRICS, getMetric, alignSeriesWithReference } from '../utils/metrics';
+import { PALETTE, METRIC_COLORS, fade } from '../utils/palette';
 
 const miniOptions = {
   responsive: true,
   maintainAspectRatio: false,
   plugins: { legend: { display: false } },
   scales: {
-    x: { grid: { color: '#1f1f1f' }, ticks: { color: '#a1a1aa', font: { size: 9 } } },
-    y: { grid: { color: '#1f1f1f' }, ticks: { color: '#a1a1aa', font: { size: 9 } } },
+    x: { grid: { color: PALETTE.border }, ticks: { color: PALETTE.textSecondary, font: { size: 9 } } },
+    y: { grid: { color: PALETTE.border }, ticks: { color: PALETTE.textSecondary, font: { size: 9 } } },
   },
 };
 
@@ -43,6 +44,7 @@ export default function SecondaryMetricStrip({ profile, data }) {
 
       {expanded && (() => {
         const metric = getMetric(expanded);
+        const color = METRIC_COLORS[expanded] ?? PALETTE.sage;
         const series = metric.getSeries(profile, data).slice(-14);
         // Manual/DEXA readings (bodyfat only) as markers alongside the Navy
         // trend line — see metrics.js's getManualSeries.
@@ -54,8 +56,8 @@ export default function SecondaryMetricStrip({ profile, data }) {
             {
               label: metric.label,
               data: seriesData,
-              borderColor: '#22c55e',
-              backgroundColor: 'rgba(34,197,94,0.1)',
+              borderColor: color,
+              backgroundColor: fade(color, 0.1),
               fill: true,
               tension: 0.3,
               pointRadius: 2,
@@ -65,8 +67,8 @@ export default function SecondaryMetricStrip({ profile, data }) {
               ? [{
                   label: 'DEXA / manual',
                   data: referenceData,
-                  borderColor: '#a855f7',
-                  backgroundColor: '#a855f7',
+                  borderColor: PALETTE.textStrong,
+                  backgroundColor: PALETTE.textStrong,
                   showLine: false,
                   pointStyle: 'rectRot',
                   pointRadius: 5,

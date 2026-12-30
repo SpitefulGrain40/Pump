@@ -44,18 +44,12 @@ import InfoToggle from './progress/InfoToggle';
 import ExpandableRow from './progress/ExpandableRow';
 import SparklineSVG from './progress/SparklineSVG';
 import GarminProgress from './garmin/GarminProgress';
+import { PALETTE, METRIC_COLORS, fade } from '../utils/palette';
 
 ChartJS.register(
   CategoryScale, LinearScale, PointElement, LineElement,
   BarElement, Title, Tooltip, Legend, Filler,
 );
-
-const METRIC_COLORS = {
-  bodyfat: '#60a5fa',
-  leanmass: '#4ade80',
-  weight: '#a1a1aa',
-  waist: '#f472b6',
-};
 
 const METRIC_LABELS = {
   bodyfat: 'Body fat %',
@@ -75,7 +69,7 @@ function SectionHeading({ label, infoColor, children }) {
   return (
     <div className="mb-3">
       <div className="flex items-center gap-2">
-        <h2 className="text-sm font-semibold text-text-muted uppercase tracking-wider">{label}</h2>
+        <h2 className="font-sans text-sm font-semibold text-text-muted uppercase tracking-wider">{label}</h2>
         <InfoToggle id={label} color={infoColor}>{children}</InfoToggle>
       </div>
     </div>
@@ -227,7 +221,7 @@ export default function Progress() {
 
   // ▲/▼ trend sub-labels. higherBetter=true for all these (more is better).
   const trendSub = (t) => (t == null ? null : `${t >= 0 ? '▲' : '▼'} ${Math.abs(Math.round(t))}%`);
-  const trendColor = (t) => (t == null || Math.round(t) === 0 ? '#71717a' : t > 0 ? '#4ade80' : '#f87171');
+  const trendColor = (t) => (t == null || Math.round(t) === 0 ? PALETTE.textDim : t > 0 ? PALETTE.success : PALETTE.danger);
   const monthlyCaption = (m) => m
     ? `This month ${Math.round(m.currentPct)}% · ${m.delta >= 0 ? '▲' : '▼'} ${Math.abs(Math.round(m.delta))}% vs last month`
     : 'A month-over-month change appears once you have two months of history.';
@@ -247,12 +241,12 @@ export default function Progress() {
       labels: weeklyVolumes.map((w) => w.weekStart),
       datasets: [{
         data: weeklyVolumes.map((w) => w.volume),
-        borderColor: '#c084fc',
-        backgroundColor: 'rgba(192,132,252,0.1)',
+        borderColor: METRIC_COLORS.volume,
+        backgroundColor: fade(METRIC_COLORS.volume, 0.1),
         fill: true,
         tension: 0.3,
         pointRadius: 3,
-        pointBackgroundColor: '#c084fc',
+        pointBackgroundColor: METRIC_COLORS.volume,
       }],
     };
   }
@@ -282,13 +276,13 @@ export default function Progress() {
 
       {/* Page header — consistent with the other tabs */}
       <div>
-        <h1 className="text-2xl font-bold text-text">Progress</h1>
+        <h1 className="text-2xl">Progress</h1>
         <p className="text-text-muted text-sm">Outcomes, drivers, and records</p>
       </div>
 
       {/* ── Section 1: Outcomes ── */}
       <section>
-        <SectionHeading label="Outcomes" infoColor="#60a5fa">
+        <SectionHeading label="Outcomes" infoColor={PALETTE.sage}>
           <strong>Is it working?</strong> This section tracks your body composition over time.
           The bar shows your current lean mass vs fat mass split; the meter tracks body fat
           against your goal. The forecast projects your trend using linear regression on your
@@ -314,7 +308,7 @@ export default function Progress() {
                 ? `Forecast to ${forecastGoalLabel}`
                 : 'Trend'}
             </span>
-            <InfoToggle id="forecast" color="#60a5fa">
+            <InfoToggle id="forecast" color={PALETTE.sage}>
               The solid line is your actual {forecastGoalLabelText}; the dashed line projects it
               forward using linear regression on the last 4 weeks. The filled dot marks where your
               trend meets your goal. Needs at least 3 measurements in the last month — and only
@@ -334,7 +328,7 @@ export default function Progress() {
         <Card>
           <div className="flex items-center gap-2 mb-2">
             <span className="text-sm font-medium text-text">Sub-metrics</span>
-            <InfoToggle id="sub-metrics" color="#a1a1aa">
+            <InfoToggle id="sub-metrics" color={PALETTE.sage}>
               All weights in kg. Body fat % uses the US Navy formula from waist, neck, and hip
               measurements. Lean mass = weight × (1 − body fat%). Tap any row to see the last 8
               weeks — then tap a point on the chart for its exact date and value.
@@ -379,7 +373,7 @@ export default function Progress() {
 
       {/* ── Section 2: Drivers ── */}
       <section>
-        <SectionHeading label="Drivers" infoColor="#4ade80">
+        <SectionHeading label="Drivers" infoColor={PALETTE.sage}>
           <strong>How consistent am I?</strong> Each score is a rolling 7-day average, so it climbs
           as you string good days together and dips when you slip. The ▲/▼ under each ring is the
           change vs 30 days ago; expand a row for the 30-day trend and last month's change.
@@ -402,7 +396,7 @@ export default function Progress() {
               max={100}
               displayValue={`${Math.round(workoutScore.score)}%`}
               label="Workouts"
-              color="#4ade80"
+              color={METRIC_COLORS.workouts}
               sub={trendSub(workoutScore.trend)}
               subColor={trendColor(workoutScore.trend)}
             />
@@ -411,7 +405,7 @@ export default function Progress() {
               max={100}
               displayValue={`${Math.round(proteinScore.score)}%`}
               label="Protein"
-              color="#60a5fa"
+              color={METRIC_COLORS.protein}
               sub={trendSub(proteinScore.trend)}
               subColor={trendColor(proteinScore.trend)}
             />
@@ -429,7 +423,7 @@ export default function Progress() {
               max={100}
               displayValue={volumeDisplayVal}
               label="Volume"
-              color="#c084fc"
+              color={METRIC_COLORS.volume}
               sub={volumeChangePct != null ? 'vs prev 30d' : null}
             />
           </div>
@@ -442,25 +436,25 @@ export default function Progress() {
 
             {/* Workouts */}
             <ExpandableRow
-              dotColor="#4ade80"
+              dotColor={METRIC_COLORS.workouts}
               label="Workouts"
               value={`${Math.round(workoutScore.score)}%`}
               change={trendSub(workoutScore.trend)}
               changePositive={workoutScore.trend != null ? workoutScore.trend >= 0 : undefined}
             >
-              <SparklineSVG data={workoutScore.series} color="#4ade80" unit="%" height={56} />
+              <SparklineSVG data={workoutScore.series} color={METRIC_COLORS.workouts} unit="%" height={56} />
               <p className="text-[10px] text-text-muted mt-1">{monthlyCaption(workoutMonthly)}</p>
             </ExpandableRow>
 
             {/* Protein */}
             <ExpandableRow
-              dotColor="#60a5fa"
+              dotColor={METRIC_COLORS.protein}
               label="Protein"
               value={`${Math.round(proteinScore.score)}%`}
               change={trendSub(proteinScore.trend)}
               changePositive={proteinScore.trend != null ? proteinScore.trend >= 0 : undefined}
             >
-              <SparklineSVG data={proteinScore.series} color="#60a5fa" unit="%" height={56} />
+              <SparklineSVG data={proteinScore.series} color={METRIC_COLORS.protein} unit="%" height={56} />
               <p className="text-[10px] text-text-muted mt-1">{monthlyCaption(proteinMonthly)}</p>
             </ExpandableRow>
 
@@ -478,7 +472,7 @@ export default function Progress() {
 
             {/* Volume */}
             <ExpandableRow
-              dotColor="#c084fc"
+              dotColor={METRIC_COLORS.volume}
               label="Volume load"
               value={vol30.toLocaleString() + ' kg'}
               change={volumeChangePct != null ? `${volumeChangePct > 0 ? '+' : ''}${volumeChangePct}%` : undefined}
@@ -508,7 +502,7 @@ export default function Progress() {
 
       {/* ── Section 3: Records ── */}
       <section>
-        <SectionHeading label="Records" infoColor="#fbbf24">
+        <SectionHeading label="Records" infoColor={PALETTE.sage}>
           <strong>How strong am I?</strong> Personal records from your completed workout logs.
           <br /><br />
           <strong>PR weight:</strong> the heaviest set you've logged for each exercise.<br />
@@ -528,7 +522,7 @@ export default function Progress() {
                   <div key={pr.name} className="flex items-center justify-between">
                     <span className="text-sm text-text">{pr.name}</span>
                     <div className="text-right">
-                      <span className="text-sm font-semibold text-green-400">{pr.weight} kg</span>
+                      <span className="text-sm font-semibold text-accent">{pr.weight} kg</span>
                       {pr.estimatedOneRM && (
                         <span className="text-xs text-text-muted ml-2">
                           est. 1RM {pr.estimatedOneRM.toFixed(0)} kg

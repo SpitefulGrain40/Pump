@@ -1,21 +1,56 @@
 @import "tailwindcss";
+@import "./styles/satis-tokens.css" layer(base);
+@import "./styles/satis-ui.css" layer(components);
 
-@theme {
-  --color-bg: #000000;
-  --color-surface: #0a0a0a;
-  --color-surface-light: #141414;
-  --color-border: #1f1f1f;
-  --color-text: #ffffff;
-  --color-text-muted: #a1a1aa;
-  --color-accent: #22c55e;
-  --color-accent-dim: #166534;
-  --color-warning: #f59e0b;
-  --color-danger: #ef4444;
-  --color-info: #3b82f6;
+/* `inline` so each class reads the Satis variable where it is used. That lets
+   data-theme="doc" recolour everything inside it. */
+@theme inline {
+  /* The app's original colour names, pointed at Satis. */
+  --color-bg: var(--satis-page);
+  --color-surface: var(--satis-surface);
+  --color-surface-light: var(--satis-card);
+  --color-border: var(--satis-border);
+  --color-text: var(--satis-text);
+  --color-text-muted: var(--satis-text-secondary);
+  --color-accent: var(--satis-sage);
+  --color-accent-dim: var(--satis-forest-hero);
+  --color-warning: var(--satis-honey);
+  --color-danger: var(--satis-danger);
+  --color-info: var(--satis-slate);
+
+  /* New in Satis. Accent is the brand and main action; success means a goal
+     was reached or something is done. */
+  --color-success: var(--satis-success);
+  --color-on-success: var(--satis-on-success);
+  --color-text-strong: var(--satis-text-strong);
+  --color-text-dim: var(--satis-text-dim);
+  --color-border-strong: var(--satis-border-strong);
+  --color-scrim: var(--satis-scrim);
+  --color-clay: var(--satis-clay);
+  --color-clay-deep: var(--satis-clay-deep);
+  --color-off: var(--satis-off);
+  --color-forest: var(--satis-forest-accent);
+  --color-warm: var(--satis-tint-warm);
+  --color-cool: var(--satis-tint-cool);
+  --color-rest: var(--satis-tint-rest);
+
+  --font-serif: "Literata", Georgia, serif;
+  --font-sans: var(--font-sys);
 }
 
 * {
   box-sizing: border-box;
+}
+
+@layer base {
+  h1, h2, h3 {
+    font-family: var(--font-serif);
+    color: var(--satis-text-strong);
+  }
+}
+
+:root {
+  color-scheme: dark;
 }
 
 html, body, #root {
@@ -25,9 +60,9 @@ html, body, #root {
 }
 
 body {
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  background-color: var(--color-bg);
-  color: var(--color-text);
+  font-family: var(--font-sys);
+  background-color: var(--satis-page);
+  color: var(--satis-text);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   overflow: hidden;
@@ -43,18 +78,18 @@ input, textarea, select, button {
 }
 
 select {
-  background-color: var(--color-surface);
-  color: var(--color-text);
+  background-color: var(--satis-surface);
+  color: var(--satis-text);
   appearance: none;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23a1a1aa' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%237a9e8a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right 0.75rem center;
   padding-right: 2.5rem;
 }
 
 select option {
-  background-color: #0a0a0a;
-  color: #ffffff;
+  background-color: var(--satis-surface);
+  color: var(--satis-text);
   padding: 8px;
 }
 
@@ -73,16 +108,16 @@ input[type="number"] {
 }
 
 ::-webkit-scrollbar-track {
-  background: var(--color-bg);
+  background: var(--satis-page);
 }
 
 ::-webkit-scrollbar-thumb {
-  background: var(--color-border);
+  background: var(--satis-border);
   border-radius: 2px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: var(--color-text-muted);
+  background: var(--satis-text-secondary);
 }
 
 @keyframes slide-up {
