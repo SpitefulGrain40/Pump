@@ -1,3 +1,5 @@
+import { DEFAULT_DEFICIT } from './energy';
+
 /**
  * Body Fat Percentage Calculator using US Navy Method
  * This is one of the most accurate methods without calipers or DEXA scans.
@@ -94,6 +96,32 @@ export function calculateCalorieTargets(tdee, weeklyChangeTarget = 0.75, goalDir
     min: Math.round(targetCalories - 100),
     max: Math.round(targetCalories + 100),
   };
+}
+
+// Kilos a week to choose from. Recomp and Maintain have no pace.
+export const WEEKLY_PACES = { cut: [0.5, 0.75, 1], bulk: [0.25, 0.5, 0.75] };
+export const DEFAULT_PACE = 0.75;
+
+// A small person losing quickly could otherwise be told to eat dangerously little
+export const LOWEST_CALORIES = 1200;
+
+const PROTEIN_GOAL = { cut: 'weightLoss', recomp: 'muscle', bulk: 'muscle', maintain: 'maintenance' };
+
+// Daily targets for a goal. The goal alone decides them, so a blank target weight is fine.
+export function calculateGoalTargets({ intent, tdee, weight, pace = DEFAULT_PACE }) {
+  const proteinTarget = calculateProteinTargets(weight, PROTEIN_GOAL[intent] ?? 'maintenance');
+  const maintenance = calculateCalorieTargets(tdee, 0, 'maintain');
+
+  let calorieTarget = maintenance;
+  if (intent === 'cut') calorieTarget = calculateCalorieTargets(tdee, pace, 'loss');
+  if (intent === 'recomp') calorieTarget = calculateCalorieTargets(tdee, (DEFAULT_DEFICIT.recomp * 7) / 7700, 'loss');
+  if (intent === 'bulk') calorieTarget = calculateCalorieTargets(tdee, pace, 'gain');
+
+  const lowest = Math.min(LOWEST_CALORIES, maintenance.min);
+  const limited = !!tdee && calorieTarget.min < lowest;
+  if (limited) calorieTarget = { min: lowest, max: lowest + 200 };
+
+  return { calorieTarget, proteinTarget, limited };
 }
 
 /**

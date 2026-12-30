@@ -5,14 +5,19 @@ import { useSettings } from '../hooks/useSettings';
 import {
   calculateBodyFatNavy,
   calculateTDEE,
-  calculateCalorieTargets,
-  calculateProteinTargets,
+  calculateGoalTargets,
   getBodyFatCategory,
+  DEFAULT_PACE,
+  WEEKLY_PACES,
 } from '../utils/calculations';
 import { format, addDays, startOfWeek } from 'date-fns';
-import { INTENTS, INTENT_LABELS, INTENT_DESCRIPTIONS, DEFAULT_METRIC_FOR_INTENT } from '../utils/goal';
+import { INTENTS, INTENT_LABELS, INTENT_DESCRIPTIONS, DEFAULT_METRIC_FOR_INTENT, describePace } from '../utils/goal';
 import { useMeasurementHistory } from '../hooks/useMeasurementHistory';
 import { useWeightHistory } from '../hooks/useWeightHistory';
+import Chip from './ui/Chip';
+
+const middle = ({ min, max }) => Math.round((min + max) / 2).toLocaleString('en-GB');
+const span = ({ min, max }) => `${min.toLocaleString('en-GB')}–${max.toLocaleString('en-GB')}`;
 
 const STEPS = [
   { id: 'apikey', title: 'API Key', icon: KeyIcon },
@@ -51,6 +56,7 @@ export default function OnboardingWizard({ onComplete, onSkip }) {
     targetWeight: profile.targetWeight || '',
     targetDate: profile.targetDate || '',
     intent: profile.goal?.intent || 'maintain',
+    pace: DEFAULT_PACE,
     physicalNotes: profile.physicalNotes || '',
     scheduleType: profile.schedulePattern?.type || 'alternating',
     cycleStart: profile.schedulePattern?.cycleStart || profile.schedulePattern?.weekAStart || '',
@@ -60,7 +66,6 @@ export default function OnboardingWizard({ onComplete, onSkip }) {
     shiftOff: 4,
     customCycleWeeks: 2,
   });
-  const [calculations, setCalculations] = useState(null);
 
   const update = (field, value) => {
     setFormData((prev) => ({ ...prev, [field]: value }));
@@ -95,6 +100,30 @@ export default function OnboardingWizard({ onComplete, onSkip }) {
     }
   };
 
+  const getResults = () => {
+    const { gender, intent, pace } = formData;
+    const weight = parseFloat(formData.currentWeight);
+    const height = parseFloat(formData.height);
+    const bodyFat = calculateBodyFatNavy(
+      gender,
+      height,
+      parseFloat(formData.waistCircumference),
+      parseFloat(formData.neckCircumference),
+      gender === 'female' ? parseFloat(formData.hipCircumference) : null
+    );
+    const tdee = calculateTDEE(gender, weight, height, parseInt(formData.age), 'moderate');
+    return {
+      bodyFat,
+      bodyFatCategory: getBodyFatCategory(gender, bodyFat),
+      tdee,
+      ...calculateGoalTargets({ intent, tdee, weight, pace }),
+    };
+  };
+  const results = STEPS[step].id === 'complete' ? getResults() : null;
+
+  // Gentler and faster paces don't carry over between losing and gaining
+  const chooseIntent = (intent) => setFormData((prev) => ({ ...prev, intent, pace: DEFAULT_PACE }));
+
   const canProceed = () => {
     switch (STEPS[step].id) {
       case 'apikey':
@@ -120,35 +149,6 @@ export default function OnboardingWizard({ onComplete, onSkip }) {
   const handleNext = () => {
     if (STEPS[step].id === 'apikey') {
       updateAISettings({ provider: 'anthropic', anthropicKey: formData.apiKey.trim() });
-    }
-    if (step === STEPS.length - 2) {
-      const bodyFat = calculateBodyFatNavy(
-        formData.gender,
-        parseFloat(formData.height),
-        parseFloat(formData.waistCircumference),
-        parseFloat(formData.neckCircumference),
-        formData.gender === 'female' ? parseFloat(formData.hipCircumference) : null
-      );
-      const tdee = calculateTDEE(
-        formData.gender,
-        parseFloat(formData.currentWeight),
-        parseFloat(formData.height),
-        parseInt(formData.age),
-        'moderate'
-      );
-      const current = parseFloat(formData.currentWeight);
-      const target = formData.targetWeight ? parseFloat(formData.targetWeight) : null;
-      const goalDirection = target != null && target > current ? 'gain' : target != null && target < current ? 'loss' : 'maintain';
-      const proteinGoal = goalDirection === 'gain' ? 'muscle' : goalDirection === 'loss' ? 'weightLoss' : 'maintenance';
-      const calorieTarget = calculateCalorieTargets(tdee, 0.75, goalDirection);
-      const proteinTarget = calculateProteinTargets(current, proteinGoal);
-      setCalculations({
-        bodyFat,
-        bodyFatCategory: getBodyFatCategory(formData.gender, bodyFat),
-        tdee,
-        calorieTarget,
-        proteinTarget,
-      });
     }
     setStep((s) => Math.min(s + 1, STEPS.length - 1));
   };
@@ -184,10 +184,10 @@ export default function OnboardingWizard({ onComplete, onSkip }) {
       targetWeight: targetWeightNum,
       targetDate: formData.targetDate,
       physicalNotes: formData.physicalNotes,
-      bodyFatPercentage: calculations?.bodyFat,
-      tdee: calculations?.tdee,
-      calorieTarget: calculations?.calorieTarget,
-      proteinTarget: calculations?.proteinTarget,
+      bodyFatPercentage: results.bodyFat,
+      tdee: results.tdee,
+      calorieTarget: results.calorieTarget,
+      proteinTarget: results.proteinTarget,
       schedulePattern,
       goal,
       onboardingComplete: true,
@@ -218,19 +218,19 @@ export default function OnboardingWizard({ onComplete, onSkip }) {
       ? `I work a rotating shift: ${schedulePattern.description}. Cycle starts ${cycleStart}.`
       : `I have a fixed weekly schedule starting ${cycleStart}.`;
 
-    const goalDir = targetWeightNum != null
-      ? (targetWeightNum > parseFloat(formData.currentWeight) ? 'gain weight' : targetWeightNum < parseFloat(formData.currentWeight) ? 'lose weight' : 'maintain weight')
-      : formData.intent;
-    const weightLine = targetWeightNum != null
-      ? `${formData.currentWeight}kg → ${targetWeightNum}kg by ${formData.targetDate}`
-      : `${formData.currentWeight}kg, intent: ${formData.intent}, by ${formData.targetDate}`;
+    const weightLine = [
+      describePace(formData.intent, formData.pace),
+      `${formData.currentWeight} kg now`,
+      targetWeightNum != null && `target ${targetWeightNum} kg`,
+      formData.targetDate && `by ${formData.targetDate}`,
+    ].filter(Boolean).join(', ');
 
     const prompt = `I just finished setting up my profile. Let's build my schedule and workout plan together.
 
 My setup:
-- Goal: ${goalDir} — ${weightLine}
-- Calorie target: ${calculations?.calorieTarget?.min}–${calculations?.calorieTarget?.max} kcal/day
-- Protein target: ${calculations?.proteinTarget?.min}–${calculations?.proteinTarget?.max}g/day
+- Goal: ${INTENT_LABELS[formData.intent]}. ${weightLine}
+- Calorie target: ${span(results.calorieTarget)} kcal/day
+- Protein target: ${span(results.proteinTarget)}g/day
 - ${cycleInfo}
 ${formData.physicalNotes ? `- Physical notes: ${formData.physicalNotes}` : ''}
 
@@ -379,7 +379,7 @@ Please do two things:
                 <button
                   key={intent}
                   type="button"
-                  onClick={() => update('intent', intent)}
+                  onClick={() => chooseIntent(intent)}
                   className={`w-full text-left p-3 rounded-lg border ${formData.intent === intent ? 'border-accent bg-accent/10' : 'border-border bg-bg'}`}
                 >
                   <div className="text-sm font-medium">{INTENT_LABELS[intent]}</div>
@@ -518,32 +518,42 @@ Please do two things:
             <div className="bg-surface rounded-xl p-4 space-y-3">
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <div className="text-2xl font-serif text-clay-deep">{calculations?.bodyFat}%</div>
-                  <div className="text-xs text-text-muted">Body Fat ({calculations?.bodyFatCategory})</div>
+                  <div className="text-2xl font-serif text-clay-deep">{results.bodyFat}%</div>
+                  <div className="text-xs text-text-muted">Body Fat ({results.bodyFatCategory})</div>
                 </div>
                 <div>
-                  <div className="text-2xl font-serif text-info">{calculations?.tdee}</div>
-                  <div className="text-xs text-text-muted">Daily TDEE (kcal)</div>
+                  <div className="text-2xl font-serif text-info">{results.tdee.toLocaleString('en-GB')}</div>
+                  <div className="text-xs text-text-muted">kcal you burn a day</div>
                 </div>
               </div>
               <div className="border-t border-border pt-3">
-                <div className="text-sm font-medium mb-2">Daily Targets</div>
-                <div className="grid grid-cols-2 gap-4 text-sm">
-                  <div>
-                    <span className="text-text-muted">Calories:</span>{' '}
-                    <span className="font-medium">{calculations?.calorieTarget?.min}-{calculations?.calorieTarget?.max}</span>
-                  </div>
-                  <div>
-                    <span className="text-text-muted">Protein:</span>{' '}
-                    <span className="font-medium">{calculations?.proteinTarget?.min}-{calculations?.proteinTarget?.max}g</span>
-                  </div>
-                </div>
-              </div>
-              <div className="border-t border-border pt-3">
-                <div className="text-sm font-medium mb-2">Goal</div>
+                <div className="text-sm font-medium mb-1">Goal: {INTENT_LABELS[formData.intent]}</div>
                 <p className="text-sm text-text-muted">
-                  {INTENT_LABELS[formData.intent]}{formData.targetWeight ? ` — ${formData.currentWeight} kg → ${formData.targetWeight} kg` : ` — ${formData.currentWeight} kg`}{formData.targetDate ? ` by ${format(new Date(formData.targetDate), 'MMM d, yyyy')}` : ''}
+                  {describePace(formData.intent, formData.pace)}.
+                  {formData.targetWeight && ` From ${formData.currentWeight} kg to ${formData.targetWeight} kg${formData.targetDate ? ` by ${format(new Date(formData.targetDate), 'd MMM yyyy')}` : ''}.`}
                 </p>
+                {WEEKLY_PACES[formData.intent] && (
+                  <div role="group" aria-label="Pace, in kg a week" className="mt-3 flex gap-1.5">
+                    {WEEKLY_PACES[formData.intent].map((pace) => (
+                      <Chip key={pace} variant="portion" className="min-h-11" selected={formData.pace === pace} onClick={() => update('pace', pace)}>{pace} kg</Chip>
+                    ))}
+                  </div>
+                )}
+              </div>
+              <div className="border-t border-border pt-3">
+                <div className="text-sm font-medium mb-2">Daily targets</div>
+                <div className="grid grid-cols-2 gap-4 text-sm">
+                  {[['Calories', results.calorieTarget, ' kcal'], ['Protein', results.proteinTarget, 'g']].map(([label, target, unit]) => (
+                    <div key={label}>
+                      <div className="text-text-muted">{label}</div>
+                      <div className="font-medium">{middle(target)}{unit}</div>
+                      <div className="text-xs text-text-muted">Between {span(target)}</div>
+                    </div>
+                  ))}
+                </div>
+                {results.limited && (
+                  <p className="mt-2 text-xs text-text-muted">This pace would go too low for you, so the lowest is held at {results.calorieTarget.min.toLocaleString('en-GB')} kcal. Expect to lose weight more slowly.</p>
+                )}
               </div>
               {formData.physicalNotes && (
                 <div className="border-t border-border pt-3">

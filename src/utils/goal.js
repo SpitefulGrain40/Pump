@@ -20,6 +20,14 @@ export const INTENT_DESCRIPTIONS = {
   maintain: 'Hold steady — hit your targets consistently, no deficit or surplus.',
 };
 
+const PACE_TEXT = {
+  cut: (pace) => `Lose about ${pace} kg a week`,
+  bulk: (pace) => `Gain about ${pace} kg a week`,
+  recomp: () => 'Build muscle and lose fat, eating a little under what you burn',
+  maintain: () => 'Hold your weight steady, eating what you burn',
+};
+export const describePace = (intent, pace) => PACE_TEXT[intent](pace);
+
 // Default primary metric per intent.
 export const DEFAULT_METRIC_FOR_INTENT = {
   cut: 'weight',

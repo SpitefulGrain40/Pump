@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { getNavyBodyFat, resolveBodyFat } from './calculations';
+import { calculateGoalTargets, getNavyBodyFat, resolveBodyFat } from './calculations';
 
 const baseProfile = { gender: 'male', height: 180, waistCircumference: 90, neckCircumference: 40 };
 
@@ -76,5 +76,34 @@ describe('resolveBodyFat', () => {
   it('still works with just a profile (no history) for back-compat', () => {
     const r = resolveBodyFat(baseProfile);
     expect(r.source).toBe('navy');
+  });
+});
+
+describe('calculateGoalTargets', () => {
+  const sample = { tdee: 2744, weight: 81.5 };
+
+  it('cuts calories without a target weight', () => {
+    expect(calculateGoalTargets({ ...sample, intent: 'cut' })).toEqual({
+      calorieTarget: { min: 1819, max: 2019 }, proteinTarget: { min: 147, max: 179 }, limited: false,
+    });
+  });
+
+  it('gives every goal its own calories', () => {
+    const lowest = ['cut', 'recomp', 'maintain', 'bulk'].map((intent) => calculateGoalTargets({ ...sample, intent }).calorieTarget.min);
+    expect(lowest).toEqual([1819, 2394, 2644, 3469]);
+  });
+
+  it('follows the chosen pace', () => {
+    expect(calculateGoalTargets({ ...sample, intent: 'cut', pace: 0.5 }).calorieTarget).toEqual({ min: 2094, max: 2294 });
+  });
+
+  it('never tells a small person to eat dangerously little', () => {
+    expect(calculateGoalTargets({ intent: 'cut', tdee: 1700, weight: 50 })).toMatchObject({ calorieTarget: { min: 1200, max: 1400 }, limited: true });
+    // Burning so little that 1,200 would be a surplus: hold at maintenance
+    expect(calculateGoalTargets({ intent: 'cut', tdee: 1155, weight: 40 }).calorieTarget).toEqual({ min: 1055, max: 1255 });
+  });
+
+  it('gives nothing when what you burn is unknown', () => {
+    expect(calculateGoalTargets({ intent: 'cut', tdee: null, weight: 80 }).calorieTarget).toEqual({ min: null, max: null });
   });
 });

@@ -35,8 +35,7 @@ import {
 import {
   calculateBodyFatNavy,
   calculateTDEE,
-  calculateCalorieTargets,
-  calculateProteinTargets,
+  calculateGoalTargets,
   getBodyFatCategory,
 } from '../utils/calculations';
 
@@ -396,9 +395,7 @@ export default function Coach() {
     // Only auto-calculate calorie targets if user didn't provide them AND no targets exist yet
     // If user wants to change targets, they should tell Coach the new values directly
     if (!userProvidedFields.calorieTarget && !p.calorieTarget?.min && tdeeToUse) {
-      const intent = p.goal?.intent || 'maintain';
-      const goalDir = intent === 'bulk' ? 'gain' : intent === 'maintain' ? 'maintain' : 'loss';
-      const calorieTarget = calculateCalorieTargets(tdeeToUse, 0.75, goalDir);
+      const { calorieTarget } = calculateGoalTargets({ intent: p.goal?.intent || 'maintain', tdee: tdeeToUse, weight: p.currentWeight });
       if (calorieTarget.min) {
         calculations.calorieTarget = calorieTarget;
       }
@@ -406,10 +403,7 @@ export default function Coach() {
 
     // Only auto-calculate protein targets if user didn't provide them AND no targets exist yet
     if (!userProvidedFields.proteinTarget && !p.proteinTarget?.min && p.currentWeight) {
-      const intent = p.goal?.intent || 'maintain';
-      const goalDir = intent === 'bulk' ? 'gain' : intent === 'maintain' ? 'maintain' : 'loss';
-      const proteinGoal = (intent === 'bulk' || intent === 'recomp') ? 'muscle' : goalDir === 'loss' ? 'weightLoss' : 'maintenance';
-      const proteinTarget = calculateProteinTargets(p.currentWeight, proteinGoal);
+      const { proteinTarget } = calculateGoalTargets({ intent: p.goal?.intent || 'maintain', tdee: tdeeToUse, weight: p.currentWeight });
       if (proteinTarget.min) {
         calculations.proteinTarget = proteinTarget;
       }
