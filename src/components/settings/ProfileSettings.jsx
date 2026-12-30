@@ -3,6 +3,7 @@ import { useWeightHistory } from '../../hooks/useWeightHistory';
 import { useMeasurementHistory } from '../../hooks/useMeasurementHistory';
 import { INTENTS, PRIMARY_METRICS, INTENT_LABELS, INTENT_DESCRIPTIONS, DEFAULT_METRIC_FOR_INTENT } from '../../utils/goal';
 import { getMetric } from '../../utils/metrics';
+import { DEFAULT_WATER_LITRES } from '../../utils/water';
 import Input from '../ui/Input';
 import { Group, Note, NumberInput, Option, Select } from './parts';
 
@@ -115,6 +116,12 @@ export default function ProfileSettings() {
           <NumberInput label="Highest protein (g)" {...range('proteinTarget', 'max')} />
         </div>
         <NumberInput label="TDEE (kcal)" value={profile.tdee} onChange={(tdee) => updateProfile({ tdee: tdee === null ? null : Math.round(tdee) })} />
+        <NumberInput
+          label="Water (litres)"
+          placeholder={`Default: ${DEFAULT_WATER_LITRES}`}
+          value={profile.waterTarget}
+          onChange={(waterTarget) => updateProfile({ waterTarget })}
+        />
         <Note>TDEE is roughly what you burn in a day, training included.</Note>
       </Group>
 

@@ -6,6 +6,7 @@ import { useNutritionLogs } from '../hooks/useNutritionLogs';
 import { useWorkoutSchedule, useWorkoutLogs, useWorkoutTemplates } from '../hooks/useWorkoutLogs';
 import { useWeightHistory } from '../hooks/useWeightHistory';
 import { useMeasurementHistory } from '../hooks/useMeasurementHistory';
+import { useWater } from '../hooks/useWater';
 import { useBackup } from '../hooks/useSettings';
 import { sessionTypeFor } from '../utils/workoutSession';
 import { resolveDaySchedule } from '../utils/schedule';
@@ -15,6 +16,7 @@ import GoalCard from './GoalCard';
 import CheckinCard from './CheckinCard';
 import TodayEnergyCard from './garmin/TodayEnergyCard';
 import MealRow from './food/MealRow';
+import WaterButtons from './food/WaterButtons';
 import TrainingToday from './home/TrainingToday';
 import Banner from './ui/Banner';
 import Button from './ui/Button';
@@ -57,6 +59,7 @@ export default function Dashboard({ onNavigate, onOpenCoach }) {
   const { getTodaysWorkout, getAllPRs } = useWorkoutLogs();
   const { entries: weightHistory } = useWeightHistory();
   const { entries: measurementHistory } = useMeasurementHistory();
+  const water = useWater(format(new Date(), 'yyyy-MM-dd'));
   const [showMealLogger, setShowMealLogger] = useState(false);
   const [activeWorkout, setActiveWorkout] = useState(null);
 
@@ -93,9 +96,14 @@ export default function Dashboard({ onNavigate, onOpenCoach }) {
         items={[
           { label: 'Calories', value: Math.round(totals.calories), goal: calorieTarget, metric: 'ceiling', color: 'honey' },
           { label: 'Protein', value: Math.round(totals.protein), goal: proteinTarget, unit: 'g', color: 'clay' },
+          { label: 'Water', value: water.litres, goal: water.goal, unit: 'L', color: 'slate' },
         ]}
       >
         <div className="mt-5 pt-4 border-t border-border space-y-2">
+          <div className="flex items-center justify-between gap-2 pb-2">
+            <span className="text-xs text-text">Water</span>
+            <WaterButtons water={water} />
+          </div>
           {getTodaysMeals().map((meal) => <MealRow key={meal.id} meal={meal} onDelete={() => removeMeal(meal.id)} />)}
           <button
             type="button"

@@ -1,13 +1,15 @@
 import { useState } from 'react';
 import { CaretLeftIcon, CaretRightIcon, PlusIcon } from '@phosphor-icons/react';
-import { format, addDays, isToday } from 'date-fns';
+import { format, addDays, isPast, isToday } from 'date-fns';
 import { useNutritionLogs } from '../hooks/useNutritionLogs';
+import { useWater } from '../hooks/useWater';
 import { useUserProfile } from '../hooks/useUserProfile';
 import { useWorkoutSchedule } from '../hooks/useWorkoutLogs';
 import { resolveDaySchedule } from '../utils/schedule';
 import MealLogger from './MealLogger';
 import CalorieBalance from './garmin/CalorieBalance';
 import MealCard from './food/MealCard';
+import WaterButtons from './food/WaterButtons';
 import Button from './ui/Button';
 import Card from './ui/Card';
 import CountUp from './ui/CountUp';
@@ -41,6 +43,7 @@ export default function Nutrition() {
   const [showMealLogger, setShowMealLogger] = useState(false);
 
   const today = isToday(date);
+  const water = useWater(format(date, 'yyyy-MM-dd'));
   // The day's own targets, worked out the same way as on Home
   const day = resolveDaySchedule(profile, schedule, format(date, 'yyyy-MM-dd'));
   const calorieTarget = day?.calories || getCalorieTarget() || 2300;
@@ -72,6 +75,18 @@ export default function Nutrition() {
       <Card key={date.toDateString()} className="space-y-4">
         <Total label="Calories" color="honey" metric="ceiling" value={totals.calories} target={calorieTarget} left="left" />
         <Total label="Protein" color="clay" metric="floor" unit="g" value={totals.protein} target={proteinTarget} left="to go" />
+        {(today || isPast(date)) && (
+          <div>
+            <div className="flex items-baseline justify-between mb-2">
+              <span className="text-[10px] font-bold uppercase tracking-[1.5px] text-info">Water</span>
+              <span className="text-[13px] text-text-muted">
+                <span className="font-serif text-[17px] text-text-strong"><CountUp value={water.litres} /></span> / {water.goal} L
+              </span>
+            </div>
+            <ProgressBar label="Water" color="slate" value={water.litres} target={water.goal} />
+            <div className="mt-3 flex justify-end"><WaterButtons water={water} /></div>
+          </div>
+        )}
         <CalorieBalance date={date} eaten={totals.calories} />
         {average.daysTracked > 0 && (
           <div className="pt-3 border-t border-border flex justify-between gap-3 text-[11.5px] text-text-muted">
