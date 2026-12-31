@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { XIcon, CheckIcon, TrophyIcon, PlayIcon, PauseIcon, ArrowCounterClockwiseIcon, ChatCircleIcon, SkipForwardIcon, ArrowRightIcon, PlusIcon, TrashIcon } from '@phosphor-icons/react';
 import { useWorkoutLogs } from '../hooks/useWorkoutLogs';
 import { useLocalStorage } from '../hooks/useLocalStorage';
-import { formatWorkoutPrompt, markSessionComplete, findReplaceableLog, applyPendingInputs, addSet, removeSet, restoreSet } from '../utils/workoutSession';
+import { formatWorkoutPrompt, markSessionComplete, findReplaceableLog, applyPendingInputs, addSet, removeSet, restoreSet, prepareExercise, readDraft } from '../utils/workoutSession';
 import { hideToast, showToast } from '../utils/toast';
 import CoachOverlay, { CoachButton } from './CoachOverlay';
 import Button from './ui/Button';
@@ -11,13 +11,6 @@ import { format } from 'date-fns';
 
 // Set number, last time, reps, weight, tick
 const SET_GRID = 'grid gap-1.5 px-1 grid-cols-[28px_minmax(76px,1fr)_minmax(56px,76px)_minmax(56px,76px)_44px]';
-
-function parseWeight(weightStr) {
-  if (typeof weightStr === 'number') return weightStr;
-  if (!weightStr || weightStr === '-') return 0;
-  const match = String(weightStr).match(/(\d+(?:\.\d+)?)/);
-  return match ? parseFloat(match[1]) : 0;
-}
 
 export default function WorkoutLogger({ workout, onClose, onOpenCoach }) {
   const { logs, logWorkout, completeWorkout, getExerciseHistory } = useWorkoutLogs();
@@ -42,52 +35,8 @@ export default function WorkoutLogger({ workout, onClose, onOpenCoach }) {
     if (workout?.exercises) {
       const workoutDate = workout.date || format(new Date(), 'yyyy-MM-dd');
 
-      // Restore draft if one exists for this date
-      try {
-        const saved = localStorage.getItem('pump-workout-draft');
-        if (saved) {
-          const draft = JSON.parse(saved);
-          // Drafts saved before sessions were recorded have no sessionType.
-          const sameSession = !draft.sessionType || draft.sessionType === sessionType;
-          if (draft.date === workoutDate && sameSession && Array.isArray(draft.exercises)) {
-            setExercises(draft.exercises);
-            return;
-          }
-        }
-      } catch { /* ignore malformed draft */ }
-
-      const exerciseData = workout.exercises.map((ex) => {
-        const history = getExerciseHistory(ex.name, 1);
-        const prev = history[0] || null;
-        const plannedWeight = typeof ex.weight === 'number' ? ex.weight : parseWeight(ex.weight);
-
-        // Reps can be words, such as "30 sec": the box starts at the number
-        const reps = parseWeight(ex.reps);
-
-        // Parse previous weight - could be number or string from old data
-        const rawPrevWeight = prev?.weight?.[0];
-        const prevWeight = typeof rawPrevWeight === 'number' ? rawPrevWeight : parseWeight(rawPrevWeight);
-        const prevReps = typeof prev?.reps?.[0] === 'number' ? prev.reps[0] : reps;
-
-        const initialWeight = prevWeight > 0 ? prevWeight : plannedWeight;
-
-        return {
-          name: ex.name,
-          notes: ex.notes || '',
-          skipped: false,
-          planned: { sets: ex.sets, reps: ex.reps, weight: plannedWeight },
-          prev: prev ? {
-            reps: prevReps,
-            weight: prevWeight
-          } : null,
-          actual: {
-            sets: Array(ex.sets).fill(false),
-            reps: Array(ex.sets).fill(reps),
-            weight: Array(ex.sets).fill(initialWeight),
-          },
-        };
-      });
-      setExercises(exerciseData);
+      const draft = readDraft(workoutDate, sessionType);
+      setExercises(draft ? draft.exercises : workout.exercises.map((ex) => prepareExercise(ex, getExerciseHistory(ex.name, 1)[0])));
     }
   }, [workout]);
 
@@ -165,6 +114,7 @@ export default function WorkoutLogger({ workout, onClose, onOpenCoach }) {
     const updated = [...exercises];
     updated[exerciseIndex].actual[field][setIndex] = numeric;
     setExercises(updated);
+    saveDraft(updated);
     setInputValues(prev => {
       const next = { ...prev };
       delete next[key];
@@ -354,7 +304,7 @@ export default function WorkoutLogger({ workout, onClose, onOpenCoach }) {
 
             <div className={`${SET_GRID} pb-2 text-[10px] font-semibold uppercase tracking-wider text-text-dim text-center`}>
               <span />
-              <span className="text-left pl-1">Prev</span>
+              <span className="text-left pl-1">Last time</span>
               <span>Reps</span>
               <span>kg</span>
               <span />

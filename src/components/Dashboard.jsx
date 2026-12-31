@@ -9,7 +9,7 @@ import { useMeasurementHistory } from '../hooks/useMeasurementHistory';
 import { useWater } from '../hooks/useWater';
 import { useCheckin } from '../hooks/useCheckin';
 import { useBackup } from '../hooks/useSettings';
-import { sessionTypeFor } from '../utils/workoutSession';
+import { sessionTypeFor, startLabel } from '../utils/workoutSession';
 import { getFirstSteps, isBackupDue } from '../utils/firstDays';
 import { readSetupChat } from '../utils/setupChat';
 import { resolveDaySchedule } from '../utils/schedule';
@@ -137,6 +137,7 @@ export default function Dashboard({ onNavigate, onOpenCoach }) {
         day={today}
         getTemplate={getTemplate}
         done={!!getTodaysWorkout()?.completedAt}
+        startText={startLabel(todayStr, sessionTypeFor(today))}
         onStart={(workout) => setActiveWorkout({ ...workout, date: todayStr, sessionType: sessionTypeFor(today) })}
         onOpenSchedule={() => onNavigate('schedule')}
       />

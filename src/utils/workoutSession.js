@@ -88,3 +88,46 @@ export function markSessionComplete(completed, date, sessionType) {
 export function findReplaceableLog(logs, date, sessionType) {
   return logs.find((log) => log.date === date && log.sessionType === sessionType);
 }
+
+// The unfinished workout saved for this session, or null.
+export function readDraft(date, sessionType) {
+  try {
+    const draft = JSON.parse(localStorage.getItem('pump-workout-draft'));
+    // Drafts saved before sessions were recorded have no sessionType.
+    const sameSession = !draft?.sessionType || draft.sessionType === sessionType;
+    return draft?.date === date && sameSession && Array.isArray(draft.exercises) ? draft : null;
+  } catch {
+    return null;
+  }
+}
+
+// "Start workout", or how far an unfinished one got. Skipped exercises don't count.
+export function startLabel(date, sessionType) {
+  const draft = readDraft(date, sessionType);
+  if (!draft) return 'Start workout';
+  const sets = draft.exercises.filter((ex) => !ex.skipped).flatMap((ex) => ex.actual?.sets ?? []);
+  return `Resume workout · ${sets.filter(Boolean).length} of ${sets.length} sets`;
+}
+
+const toNumber = (value) => (typeof value === 'number' ? value : parseFloat(String(value ?? '').match(/\d+(?:\.\d+)?/)?.[0] ?? 0));
+
+// A planned exercise ready to log. The boxes start from the plan; last time's
+// weight only fills in when the plan has none. last: the previous log, if any.
+export function prepareExercise(ex, last) {
+  const plannedWeight = toNumber(ex.weight);
+  const lastWeight = toNumber(last?.weight?.[0]);
+  // Reps can be words, such as "30 sec": the box starts at the number
+  const reps = toNumber(ex.reps);
+  return {
+    name: ex.name,
+    notes: ex.notes || '',
+    skipped: false,
+    planned: { sets: ex.sets, reps: ex.reps, weight: plannedWeight },
+    prev: last ? { reps: typeof last.reps?.[0] === 'number' ? last.reps[0] : reps, weight: lastWeight } : null,
+    actual: {
+      sets: Array(ex.sets).fill(false),
+      reps: Array(ex.sets).fill(reps),
+      weight: Array(ex.sets).fill(plannedWeight > 0 ? plannedWeight : lastWeight),
+    },
+  };
+}

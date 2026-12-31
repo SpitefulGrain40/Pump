@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { afterEach, describe, it, expect } from 'vitest';
 import {
   formatWorkoutPrompt,
   sessionTypeFor,
@@ -7,8 +7,7 @@ import {
   applyPendingInputs,
   addSet,
   removeSet,
-  restoreSet,
-} from './workoutSession';
+  restoreSet, prepareExercise, startLabel } from './workoutSession';
 
 const bench = {
   name: 'Bench Press',
@@ -110,5 +109,39 @@ describe('applyPendingInputs', () => {
   });
   it('treats a cleared field as zero, like leaving the field does', () => {
     expect(applyPendingInputs([bench], { '0-0-weight': '' })[0].actual.weight[0]).toBe(0);
+  });
+});
+
+describe('prepareExercise', () => {
+  const last = { sets: [true], reps: [8], weight: [28] };
+
+  it('fills the boxes from the plan and keeps last time beside them', () => {
+    const ex = prepareExercise({ name: 'Bench', sets: 3, reps: 10, weight: 35 }, last);
+    expect(ex.actual).toEqual({ sets: [false, false, false], reps: [10, 10, 10], weight: [35, 35, 35] });
+    expect(ex.prev).toEqual({ reps: 8, weight: 28 });
+  });
+
+  it("uses last time's weight when the plan has none", () => {
+    expect(prepareExercise({ name: 'Bench', sets: 1, reps: 10, weight: '-' }, last).actual.weight).toEqual([28]);
+    expect(prepareExercise({ name: 'Plank', sets: 1, reps: '30 sec' }, undefined)).toMatchObject({ prev: null, actual: { reps: [30], weight: [0] } });
+  });
+});
+
+describe('startLabel', () => {
+  const exercises = [{ actual: { sets: [true, false, false] } }, { skipped: true, actual: { sets: [false] } }];
+  const save = (draft) => localStorage.setItem('pump-workout-draft', JSON.stringify(draft));
+  afterEach(() => localStorage.clear());
+
+  it('offers to resume the session that was left', () => {
+    save({ date: '2027-01-04', sessionType: 'lunch', exercises });
+    expect(startLabel('2027-01-04', 'lunch')).toBe('Resume workout · 1 of 3 sets');
+    expect(startLabel('2027-01-04', 'evening')).toBe('Start workout');
+    expect(startLabel('2027-01-05', 'lunch')).toBe('Start workout');
+  });
+
+  it('starts afresh without a draft, or with a damaged one', () => {
+    expect(startLabel('2027-01-04', 'lunch')).toBe('Start workout');
+    localStorage.setItem('pump-workout-draft', '{oops');
+    expect(startLabel('2027-01-04', 'lunch')).toBe('Start workout');
   });
 });

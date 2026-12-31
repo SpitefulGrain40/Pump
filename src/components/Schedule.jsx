@@ -7,6 +7,7 @@ import { useLocalStorage } from '../hooks/useLocalStorage';
 import { getActivity, readDay } from '../utils/activities';
 import { sessionTemplate, withDayExercises } from '../utils/dayExercises';
 import { getPhaseLabel, resolveDaySchedule } from '../utils/schedule';
+import { startLabel } from '../utils/workoutSession';
 import { showToast } from '../utils/toast';
 import WorkoutLogger from './WorkoutLogger';
 import DayDetails from './schedule/DayDetails';
@@ -162,6 +163,7 @@ export default function Schedule({ onNavigate, onOpenCoach }) {
       day={dayFor(dateStr)}
       completed={completedDays[dateStr]}
       getTemplate={getTemplate}
+      getStartText={(session) => startLabel(dateStr, session)}
       onToggle={(session) => toggleComplete(dateStr, session)}
       onStart={(session) => startWorkout(dateStr, session)}
       onEdit={() => setSheet({ dateStr, editing: true })}

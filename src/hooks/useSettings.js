@@ -192,6 +192,7 @@ export function useBackup() {
       'pump-water-logs',
       'pump-setup-chat',
       'pump-setup-draft',
+      'pump-workout-draft',
       'pump-reminders',
       'pump-energy-overrides',
       'pump-ai-settings',

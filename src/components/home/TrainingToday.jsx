@@ -25,7 +25,7 @@ function Exercises({ template }) {
   );
 }
 
-export default function TrainingToday({ day, getTemplate, done, onStart, onOpenSchedule }) {
+export default function TrainingToday({ day, getTemplate, done, startText, onStart, onOpenSchedule }) {
   const pop = usePop(done);
   const { lunch, evening } = readDay(day);
   const session = lunch ?? evening ?? {};
@@ -49,7 +49,7 @@ export default function TrainingToday({ day, getTemplate, done, onStart, onOpenS
         <>
           <Exercises template={template} />
           {!done && (
-            <Button className="w-full mt-4" onClick={() => onStart({ name: label, exercises: template.exercises })}>Start workout</Button>
+            <Button className="w-full mt-4" onClick={() => onStart({ name: label, exercises: template.exercises })}>{startText}</Button>
           )}
         </>
       ) : type ? (

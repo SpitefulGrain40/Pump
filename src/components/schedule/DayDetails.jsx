@@ -46,7 +46,7 @@ function Plan({ template, done, onEdit }) {
   );
 }
 
-function Session({ title, session, template, done, onToggle, onStart, onSaveExercises }) {
+function Session({ title, session, template, done, startText, onToggle, onStart, onSaveExercises }) {
   const [editing, setEditing] = useState(false);
   const { label, emoji } = getActivity(session.type);
   const pop = usePop(done);
@@ -88,7 +88,7 @@ function Session({ title, session, template, done, onToggle, onStart, onSaveExer
         </button>
       )}
       {!editing && template?.exercises?.length > 0 && !done && (
-        <Button className="w-full mt-4" onClick={onStart}><PlayIcon size={16} />Start workout</Button>
+        <Button className="w-full mt-4" onClick={onStart}><PlayIcon size={16} />{startText}</Button>
       )}
     </section>
   );
@@ -104,7 +104,7 @@ function Fact({ label, className = '', children }) {
 }
 
 // Everything planned for one day, in the sheet and in the Day view.
-export default function DayDetails({ day, completed = {}, getTemplate, onToggle, onStart, onEdit, onClear, onSaveExercises }) {
+export default function DayDetails({ day, completed = {}, getTemplate, getStartText, onToggle, onStart, onEdit, onClear, onSaveExercises }) {
   const empty = !day.lunch && !day.evening;
   const session = (key, title) => day[key] && (
     <Session
@@ -113,6 +113,7 @@ export default function DayDetails({ day, completed = {}, getTemplate, onToggle,
       key={day[key].type}
       template={sessionTemplate(day[key], getTemplate)}
       done={!!completed[key]}
+      startText={getStartText(key)}
       onToggle={() => onToggle(key)}
       onStart={() => onStart(key)}
       onSaveExercises={(exercises, everyTime) => onSaveExercises(key, exercises, everyTime)}
