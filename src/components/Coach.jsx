@@ -25,6 +25,7 @@ import {
 import { readSettings as readGarminSettings, readCache as readGarminCache } from '../services/garmin';
 import { explainError, needsKey } from '../utils/aiErrors';
 import { summariseForCoach } from '../utils/energy';
+import { DAYS_ANSWERS, endSetupChat, readSetupChat, saveSetupChat, savesSchedule } from '../utils/setupChat';
 import {
   sendMessage,
   buildCoachSystemPrompt,
@@ -67,7 +68,7 @@ const createProposal = (commands, lines) => ({ commands, lines, status: 'pending
 
 const QUICK_PROMPTS = [
   { label: 'Progress + schedule review', prompt: "Review my last 2 weeks — completion, weight trend and nutrition averages. Then tell me honestly if I'm on track, and suggest any changes to my workout templates or training cycle to keep me progressing." },
-  { label: 'Set up my cycle', prompt: "Help me set up my training cycle. I'll describe my routine (shift pattern, which workouts on which days) and you capture it with SET_CYCLE_TEMPLATE." },
+  { label: 'Set up my cycle', prompt: "Help me set up my training cycle. I'll describe my routine (shift pattern, which workouts on which days) and you save it." },
   { label: 'Log meal', prompt: "I just ate. Let me describe it and you help me log the calories and protein." },
   { label: 'Today\'s workout', prompt: "What's my workout for today? Walk me through it." },
 ];
@@ -91,6 +92,7 @@ export default function Coach() {
   // A question handed over by another screen, ready to send
   const [pendingPrompt] = useState(() => localStorage.getItem('pump-pending-coach-prompt') || '');
   const [input, setInput] = useState(pendingPrompt);
+  const [setupChat, setSetupChat] = useState(readSetupChat); // until Coach has saved a first schedule
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState(null);
   const [searchQuery, setSearchQuery] = useState('');
@@ -465,7 +467,7 @@ export default function Coach() {
       const systemPrompt = inCheckin ? basePrompt + buildCheckinPrompt({ garminShared }) : basePrompt;
 
       // A check-in runs over several turns, so keep more of it.
-      const chatMessages = updatedMessages.slice(inCheckin ? -20 : -10).map((m) => ({
+      const chatMessages = updatedMessages.slice(inCheckin || setupChat ? -20 : -10).map((m) => ({
         role: m.role,
         content: m.proposal
           ? `${m.content}\n\n(Proposed changes, ${m.proposal.status === 'pending' && !isProposalOpen(m.proposal) ? 'expired' : m.proposal.status}: ${m.proposal.lines.join('; ')})`
@@ -476,7 +478,7 @@ export default function Coach() {
 
       // Insert a day-boundary marker when messages span multiple days
       const today = format(new Date(), 'yyyy-MM-dd');
-      const messagesWithBoundaries = [];
+      const messagesWithBoundaries = setupChat ? [{ role: 'user', content: setupChat.notes }] : [];
       let lastDate = null;
       for (const m of chatMessages) {
         if (!m.content && !m.image) continue;
@@ -580,7 +582,7 @@ export default function Coach() {
         toolExecutor,
       });
       if (!response.content) throw new Error('Empty reply');
-      const { commands, cleanContent } = parseAICommands(response.content);
+      const { commands, cleanContent, incomplete } = parseAICommands(response.content);
       console.log('Parsed commands:', commands);
       // During a check-in, changes wait for the user's approval.
       const { run, held, dropped, finished } = splitCommands(commands, inCheckin);
@@ -589,6 +591,11 @@ export default function Coach() {
 
       let assistantContent = cleanContent || (held.length > 0 ? 'Here is what I suggest.' : '');
       if (dropped.length > 0) assistantContent += `\n\nNot included: ${dropped.join(', ')}.`;
+      if (incomplete) assistantContent += "\n\nSome of this wasn't saved. Ask me to try again.";
+      if (setupChat && savesSchedule(run)) {
+        endSetupChat();
+        if (isMountedRef.current) setSetupChat(null);
+      }
       if (executedActions.length > 0) {
         assistantContent += '\n\n' + executedActions.join('\n');
       }
@@ -662,7 +669,15 @@ export default function Coach() {
   const clearChat = () => {
     persistMessages([]);
     setError(null);
-    clearedToast = showToast('Chat cleared', { onUndo: () => persistMessages(messages) });
+    endSetupChat();
+    setSetupChat(null);
+    clearedToast = showToast('Chat cleared', {
+      onUndo: () => {
+        persistMessages(messages);
+        if (setupChat) saveSetupChat(setupChat);
+        if (isMountedRef.current) setSetupChat(setupChat);
+      },
+    });
   };
 
   const toggleSearch = () => {
@@ -675,6 +690,9 @@ export default function Coach() {
         m.content.toLowerCase().includes(searchQuery.toLowerCase())
       )
     : messages;
+
+  // Coach's first question, not answered yet
+  const asking = !!setupChat && !!messages.at(-1)?.opening && !isLoading && !isSearching;
 
   const headerButton = 'w-11 h-11 shrink-0 flex items-center justify-center';
   const photoButton = 'w-11 h-11 shrink-0 rounded-[13px] bg-surface border border-border text-text-muted flex items-center justify-center disabled:opacity-50';
@@ -726,6 +744,12 @@ export default function Coach() {
           <ChatMessage key={i} message={msg} disabled={isLoading} onAnswerProposal={(apply) => answerProposal(msg, apply)} />
         ))}
 
+        {asking && (
+          <div className="flex flex-wrap gap-2">
+            {DAYS_ANSWERS.map(({ label, answer }) => <Chip key={label} className="min-h-11" onClick={() => handleSend(answer)}>{label}</Chip>)}
+          </div>
+        )}
+
         {fetchingUrls && <ChatBubble state="typing">Reading your link…</ChatBubble>}
         {isLoading && !fetchingUrls && <ChatBubble state="typing">Coach is typing…</ChatBubble>}
 
@@ -741,7 +765,7 @@ export default function Coach() {
         </div>
       )}
 
-      {!isLoading && (
+      {!isLoading && !setupChat && (
         <div className="shrink-0 px-4 py-2 flex gap-2 overflow-x-auto" style={{ scrollbarWidth: 'none' }}>
           <Chip variant="prompt" className="min-h-10 shrink-0" onClick={startCheckinNow}>Goal check-in</Chip>
           {QUICK_PROMPTS.map(({ label, prompt }) => (

@@ -14,6 +14,7 @@ import { format, addDays, startOfWeek } from 'date-fns';
 import { INTENTS, INTENT_LABELS, INTENT_DESCRIPTIONS, DEFAULT_METRIC_FOR_INTENT, describePace } from '../utils/goal';
 import { useMeasurementHistory } from '../hooks/useMeasurementHistory';
 import { useWeightHistory } from '../hooks/useWeightHistory';
+import { buildSetupNotes, openingMessage, saveSetupChat } from '../utils/setupChat';
 import Chip from './ui/Chip';
 
 const middle = ({ min, max }) => Math.round((min + max) / 2).toLocaleString('en-GB');
@@ -205,40 +206,24 @@ export default function OnboardingWizard({ onComplete, onSkip }) {
     // Seed a starting weight entry so the weight trend has a first data point.
     if (weight) logWeight(weight);
 
-    // Build a rich post-onboarding prompt so Coach can immediately set up the schedule
-    const today = new Date();
-    const nextMonday = startOfWeek(addDays(today, 7), { weekStartsOn: 1 });
-    const cycleStart = schedulePattern.cycleStart;
-    const label0 = schedulePattern.labels?.[0] || 'A';
-    const isAlternating = schedulePattern.type === 'alternating' || schedulePattern.type === 'custom';
+    // Coach opens with one question. What it needs to know goes along unseen.
+    saveSetupChat({
+      notes: buildSetupNotes({
+        goal: [
+          `${INTENT_LABELS[formData.intent]}. ${describePace(formData.intent, formData.pace)}`,
+          `${formData.currentWeight} kg now`,
+          targetWeightNum != null && `target ${targetWeightNum} kg`,
+          formData.targetDate && `by ${formData.targetDate}`,
+        ].filter(Boolean).join(', '),
+        calories: span(results.calorieTarget),
+        protein: span(results.proteinTarget),
+        pattern: schedulePattern,
+        physicalNotes: formData.physicalNotes,
+      }),
+    });
+    const history = JSON.parse(localStorage.getItem('pump-chat-history') || '[]');
+    localStorage.setItem('pump-chat-history', JSON.stringify([...history, openingMessage(formData.name.trim().split(' ')[0])]));
 
-    const cycleInfo = isAlternating
-      ? `My schedule runs in a ${schedulePattern.cycleLength}-day cycle starting ${cycleStart} (that's the start of "${label0}"). The labels are: ${schedulePattern.labels.join(', ')}.`
-      : schedulePattern.type === 'rotating'
-      ? `I work a rotating shift: ${schedulePattern.description}. Cycle starts ${cycleStart}.`
-      : `I have a fixed weekly schedule starting ${cycleStart}.`;
-
-    const weightLine = [
-      describePace(formData.intent, formData.pace),
-      `${formData.currentWeight} kg now`,
-      targetWeightNum != null && `target ${targetWeightNum} kg`,
-      formData.targetDate && `by ${formData.targetDate}`,
-    ].filter(Boolean).join(', ');
-
-    const prompt = `I just finished setting up my profile. Let's build my schedule and workout plan together.
-
-My setup:
-- Goal: ${INTENT_LABELS[formData.intent]}. ${weightLine}
-- Calorie target: ${span(results.calorieTarget)} kcal/day
-- Protein target: ${span(results.proteinTarget)}g/day
-- ${cycleInfo}
-${formData.physicalNotes ? `- Physical notes: ${formData.physicalNotes}` : ''}
-
-Please do two things:
-1. Ask me what types of workouts and activities I do on each day (so you can set up my week templates and recurring schedule)
-2. Once I've described my routine, use [SET_SCHEDULE: ...] to populate the next two weeks starting from ${format(nextMonday, 'yyyy-MM-dd')}, and [UPDATE_PROFILE: ...] to save my week templates`;
-
-    localStorage.setItem('pump-pending-coach-prompt', prompt);
     setTimeout(() => { onComplete?.(); }, 100);
   };
 
@@ -562,7 +547,7 @@ Please do two things:
                 </div>
               )}
             </div>
-            <p className="text-sm text-text-muted">Now let's head to the Coach to create your personalized workout plan!</p>
+            <p className="text-sm text-text-muted">Next, Coach asks a question or two and builds your training plan.</p>
           </div>
         );
 

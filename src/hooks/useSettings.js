@@ -94,6 +94,7 @@ export function useBackup() {
       reminderTimes: localStorage.getItem('pump-reminder-times'),
       scheduleView: localStorage.getItem('pump-schedule-view'),
       waterLogs: localStorage.getItem('pump-water-logs'),
+      setupChat: localStorage.getItem('pump-setup-chat'),
     };
 
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
@@ -145,6 +146,7 @@ export function useBackup() {
           ['reminderTimes', 'pump-reminder-times'],
           ['scheduleView', 'pump-schedule-view'],
           ['waterLogs', 'pump-water-logs'],
+          ['setupChat', 'pump-setup-chat'],
           ['coachSystemPrompt', 'pump-coach-system-prompt'],
           // chatHistory LAST: it's the largest and least critical. Strip any
           // base64 images so an old (pre-v2) backup can't blow the quota.
@@ -184,6 +186,7 @@ export function useBackup() {
       'pump-reminder-times',
       'pump-schedule-view',
       'pump-water-logs',
+      'pump-setup-chat',
       'pump-reminders',
       'pump-energy-overrides',
       'pump-ai-settings',

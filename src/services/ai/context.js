@@ -770,6 +770,7 @@ export function parseAICommands(content) {
 
   // Clean content - remove all command blocks
   let cleanContent = content.replace(checkinMarker, '');
+  let incomplete = false; // a command was cut short, so it did nothing
   const commandPatterns = ['LOG_MEAL', 'LOG_WEIGHT', 'LOG_WORKOUT', 'UPDATE_SCHEDULE', 'SET_SCHEDULE', 'SET_CYCLE_START', 'SET_CYCLE_TEMPLATE', 'UPDATE_PROFILE', 'SAVE_MEMORY', 'FORGET_MEMORY', 'UPDATE_TEMPLATE', 'SET_TEMPLATE', 'LOG_MEASUREMENT'];
 
   for (const cmd of commandPatterns) {
@@ -777,7 +778,13 @@ export function parseAICommands(content) {
     let idx = cleanContent.indexOf(marker);
     while (idx !== -1) {
       const jsonStart = cleanContent.indexOf('{', idx);
-      if (jsonStart === -1) break;
+      const bracket = cleanContent.indexOf(']', idx);
+      if (jsonStart === -1 || (bracket !== -1 && bracket < jsonStart)) {
+        // The command's name with nothing in it
+        cleanContent = cleanContent.slice(0, idx) + (bracket === -1 ? '' : cleanContent.slice(bracket + 1));
+        idx = cleanContent.indexOf(marker);
+        continue;
+      }
 
       let depth = 0;
       let jsonEnd = -1;
@@ -793,7 +800,11 @@ export function parseAICommands(content) {
         }
       }
 
-      if (jsonEnd === -1) break;
+      if (jsonEnd === -1) {
+        incomplete = true;
+        cleanContent = cleanContent.slice(0, idx);
+        break;
+      }
 
       // Find the closing bracket
       const closeBracket = cleanContent.indexOf(']', jsonEnd);
@@ -804,5 +815,5 @@ export function parseAICommands(content) {
     }
   }
 
-  return { commands, cleanContent: cleanContent.trim() };
+  return { commands, cleanContent: cleanContent.trim(), incomplete };
 }
