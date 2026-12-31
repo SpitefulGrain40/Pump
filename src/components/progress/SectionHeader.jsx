@@ -1,16 +1,24 @@
 import { useId, useState } from 'react';
-import { InfoIcon } from '@phosphor-icons/react';
+import { CaretDownIcon, InfoIcon } from '@phosphor-icons/react';
 
 // Section title with the question it answers. With children, an info button opens them as help.
-export default function SectionHeader({ title, question, children }) {
+// With onToggle, tapping the title folds the section away; expanded says if it's showing.
+export default function SectionHeader({ title, question, expanded, onToggle, children }) {
   const [open, setOpen] = useState(false);
   const helpId = useId();
 
   return (
     <>
       <div className="flex items-center justify-between mx-0.5 mb-3">
-        <div>
-          <h2 className="text-[19px] leading-tight">{title}</h2>
+        <div className="flex-1 min-w-0">
+          <h2 className="text-[19px] leading-tight">
+            {onToggle ? (
+              <button type="button" onClick={onToggle} aria-expanded={expanded} className="relative w-full flex items-center gap-2 text-left after:absolute after:inset-x-0 after:-top-1 after:-bottom-6">
+                {title}
+                <CaretDownIcon size={18} className={`text-text-muted transition-transform ${expanded ? 'rotate-180' : ''}`} aria-hidden />
+              </button>
+            ) : title}
+          </h2>
           <p className="text-[13px] text-text-muted mt-0.5">{question}</p>
         </div>
         {children && (

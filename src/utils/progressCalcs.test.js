@@ -3,6 +3,7 @@ import {
   linearRegression,
   forecastToTarget,
   estimateOneRepMax,
+  getExercisePRs,
   calcWeeklyVolumes,
   getGoalConfig,
   buildWeightSeries,
@@ -303,5 +304,15 @@ describe('monthlyConsistencyChange with rest days', () => {
       { date: '2026-11-30', hit: false }, { date: '2026-12-01', hit: true }, { date: '2026-12-02', hit: false, counts: false },
     ]);
     expect(m.currentPct).toBe(100);
+  });
+});
+
+describe('getExercisePRs groups', () => {
+  const done = (name, sessionType) => ({ date: '2026-12-01', completedAt: '2026-12-01T13:00:00Z', sessionType, exercises: [{ name, actual: { sets: [true], reps: [8], weight: [20] } }] });
+  const groups = (logs) => Object.fromEntries(Object.entries(getExercisePRs(logs, [{ name: 'Bench Press', category: 'push' }], (log) => log.sessionType)).map(([name, pr]) => [name, pr.category]));
+
+  it('uses the list, then the name, then the usual session', () => {
+    expect(groups([done('Bench Press', 'pull'), done('DB Row', 'push'), done('Thruster', 'legs_b'), done('Thruster', 'legs'), done('Thruster', 'push'), done('Mystery', 'bike')]))
+      .toEqual({ 'Bench Press': 'push', 'DB Row': 'pull', Thruster: 'legs', Mystery: 'other' });
   });
 });

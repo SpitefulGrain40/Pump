@@ -1,3 +1,5 @@
+import { resolveDaySchedule } from './schedule';
+
 // Name, icon and calendar colour for each kind of session.
 const ACTIVITIES = {
   push: { label: 'Push', emoji: '🏋️', tint: 'forest' },
@@ -22,6 +24,11 @@ export function getActivity(type) {
   const known = ACTIVITIES[type] ?? ACTIVITIES[type?.split('_')[0]];
   if (known) return known;
   return { label: type ? type.charAt(0).toUpperCase() + type.slice(1).replaceAll('_', ' ') : '', emoji: '', tint: 'plain' };
+}
+
+// The type of workout planned for a finished log, or undefined if its session isn't known.
+export function plannedType(log, profile, schedule) {
+  return log.sessionType && readDay(resolveDaySchedule(profile, schedule, log.date))[log.sessionType]?.type;
 }
 
 // A saved day is either a plain type ("push"), { type }, or { lunch, evening, calories, notes }.

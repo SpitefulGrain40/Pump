@@ -4,9 +4,8 @@ import { BarbellIcon, BicycleIcon, CaretDownIcon, HeartbeatIcon, PersonSimpleRun
 import { useGarmin } from '../../hooks/useGarmin';
 import { useUserProfile } from '../../hooks/useUserProfile';
 import { useWorkoutLogs, useWorkoutSchedule } from '../../hooks/useWorkoutLogs';
-import { getActivity, readDay } from '../../utils/activities';
+import { getActivity, plannedType } from '../../utils/activities';
 import { listSessions, weekByType, typeLabel } from '../../utils/garminSessions';
-import { resolveDaySchedule } from '../../utils/schedule';
 import { formatSets } from '../../utils/workoutSession';
 import Card from '../ui/Card';
 
@@ -81,9 +80,7 @@ export default function TrainingCard() {
   if (logOnly > 0) week.push(`${logOnly} from your log`);
 
   // Logs don't say what kind of workout they were, so ask the schedule
-  const logName = ({ date, sessionType }) => (
-    (sessionType && getActivity(readDay(resolveDaySchedule(profile, schedule, date))[sessionType]?.type).label) || 'Workout'
-  );
+  const logName = (log) => getActivity(plannedType(log, profile, schedule)).label || 'Workout';
   const exercisesIn = (list) => list
     .flatMap((log) => log.exercises ?? [])
     .map((ex) => ({ name: ex.name, sets: formatSets(ex), count: ex.actual?.sets?.filter(Boolean).length ?? 0 }))

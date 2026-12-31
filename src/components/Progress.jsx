@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { GearIcon } from '@phosphor-icons/react';
 import { EXERCISE_LIBRARY } from '../utils/dataSchemas';
 import { useWeightHistory } from '../hooks/useWeightHistory';
@@ -8,6 +9,7 @@ import { useNutritionLogs } from '../hooks/useNutritionLogs';
 import { useMeasurementHistory } from '../hooks/useMeasurementHistory';
 import { useLocalStorage } from '../hooks/useLocalStorage';
 import { useGarmin } from '../hooks/useGarmin';
+import { plannedType } from '../utils/activities';
 import { hasCycleTemplate } from '../utils/schedule';
 import { METRICS } from '../utils/metrics';
 import {
@@ -73,6 +75,15 @@ export default function Progress({ onNavigate }) {
   const garmin = useRef(null);
   const records = useRef(null);
 
+  // The two long lists start folded away. The buttons at the top open them.
+  const [expanded, setExpanded] = useState({ garmin: false, records: false });
+  const toggle = (id) => () => setExpanded((current) => ({ ...current, [id]: !current[id] }));
+  const openAndJump = (id, section) => {
+    // Drawn before scrolling, so there is a page to scroll down to
+    if (id) flushSync(() => setExpanded((current) => ({ ...current, [id]: true })));
+    jumpTo(section.current);
+  };
+
   const intent = profile?.goal?.intent || 'recomp';
   const goalConfig = getGoalConfig(intent);
   const targets = profile?.goal?.targets || {};
@@ -114,11 +125,11 @@ export default function Progress({ onNavigate }) {
     weeks: calcWeeklyVolumes(workoutLogs, 8),
   }), [workoutLogs, now]);
 
-  const exercisePRs = useMemo(() => getExercisePRs(workoutLogs, EXERCISE_LIBRARY), [workoutLogs]);
+  const exercisePRs = useMemo(() => getExercisePRs(workoutLogs, EXERCISE_LIBRARY, (log) => plannedType(log, profile, schedule)), [workoutLogs, profile, schedule]);
   const rule = calorieRule(intent, calorieTarget);
 
   const jumps = [
-    ['Outcomes', outcomes], ['Drivers', drivers], [hasGarmin ? 'Garmin' : 'Training', garmin], ['Records', records],
+    ['Outcomes', outcomes], ['Drivers', drivers], [hasGarmin ? 'Garmin' : 'Training', garmin, 'garmin'], ['Records', records, 'records'],
   ];
 
   return (
@@ -139,8 +150,8 @@ export default function Progress({ onNavigate }) {
       </div>
 
       <div className="satis-chips mb-5">
-        {jumps.map(([label, section]) => (
-          <Chip key={label} variant="prompt" className="min-h-11 max-[380px]:px-2.5!" onClick={() => jumpTo(section.current)}>{label}</Chip>
+        {jumps.map(([label, section, id]) => (
+          <Chip key={label} variant="prompt" className="min-h-11 max-[380px]:px-2.5!" onClick={() => openAndJump(id, section)}>{label}</Chip>
         ))}
       </div>
 
@@ -186,13 +197,14 @@ export default function Progress({ onNavigate }) {
         />
       </section>
 
-      <section ref={garmin} className="scroll-mt-3 mt-9"><GarminProgress /></section>
+      <section ref={garmin} className="scroll-mt-3 mt-9"><GarminProgress expanded={expanded.garmin} onToggle={toggle('garmin')} /></section>
 
       <section ref={records} className="scroll-mt-3 mt-9">
-        <SectionHeader title="Records" question="How strong am I?">
+        <SectionHeader title="Records" question="How strong am I?" expanded={expanded.records} onToggle={toggle('records')}>
           <p>The big figure is the heaviest set you've logged. “Est. 1-rep max” is worked out from that set's weight and reps (Epley formula). It's left out when the record was a single rep, because that already is your max.</p>
+          <p>Exercises are grouped by name. If the name doesn't say, the kind of workout you did it in decides.</p>
         </SectionHeader>
-        <Records records={exercisePRs} />
+        {expanded.records && <Records records={exercisePRs} />}
       </section>
     </div>
   );
