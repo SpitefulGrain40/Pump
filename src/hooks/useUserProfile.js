@@ -1,14 +1,13 @@
 import { useLocalStorage } from './useLocalStorage';
 import { DEFAULT_USER_PROFILE } from '../utils/dataSchemas';
 import { differenceInDays, parseISO } from 'date-fns';
-import { useEffect } from 'react';
 import { migrateGoal } from '../utils/goal';
 import { getPhaseLabel } from '../utils/schedule';
 
 // Convert the legacy weekday-based weekTemplates ({ A: {mon..sun}, B: {...} })
 // into a position-based cycleTemplate ({ "1": ..., "14": ... }). Position is
 // labelIndex * 7 + dayIndex + 1, which is exactly how A/B fortnights laid out.
-function migrateWeekTemplatesToCycle(profile) {
+function weekTemplatesToCycle(profile) {
   const wt = profile.weekTemplates || {};
   const labels = profile.schedulePattern?.labels || ['A', 'B'];
   const days = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
@@ -23,47 +22,51 @@ function migrateWeekTemplatesToCycle(profile) {
   return cycleTemplate;
 }
 
+// Bring a profile saved by an older version up to date: weekday plan to cycle
+// days, weekAStart to schedulePattern, targetWeight to a goal. Returns the same
+// object when there is nothing to do.
+export function upgradeProfile(profile) {
+  let next = profile;
+  const sp = next.schedulePattern;
+  if (sp && sp.weekAStart && !sp.type) {
+    next = {
+      ...next,
+      schedulePattern: {
+        type: 'alternating',
+        cycleLength: 14,
+        cycleStart: sp.weekAStart,
+        labels: ['A', 'B'],
+        description: '',
+      },
+    };
+  }
+  if (!next.cycleTemplate) {
+    const { weekTemplates, ...rest } = next;
+    next = { ...rest, cycleTemplate: weekTemplates ? weekTemplatesToCycle(next) : {} };
+  }
+  if (!next.goal) next = { ...next, goal: migrateGoal(next) };
+  return next;
+}
+
+// Runs once at startup, before anything renders. It must not move into the hook:
+// many components hold it, and each one converting its own copy made them
+// overwrite each other endlessly and wiped the converted plan.
+export function upgradeSavedProfile() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(PROFILE_KEY) || 'null');
+    if (!saved) return;
+    const next = upgradeProfile(saved);
+    if (next !== saved) localStorage.setItem(PROFILE_KEY, JSON.stringify(next));
+  } catch (e) {
+    console.error('Failed to upgrade the saved profile:', e);
+  }
+}
+
 const PROFILE_KEY = 'pump-user-profile';
 const STORAGE_UPDATE_EVENT = 'local-storage-update';
 
 export function useUserProfile() {
   const [profile, setProfile, reset] = useLocalStorage(PROFILE_KEY, DEFAULT_USER_PROFILE);
-
-  // One-time migration: legacy weekTemplates → position-based cycleTemplate.
-  // Runs once (until cycleTemplate exists), drops weekTemplates afterwards.
-  useEffect(() => {
-    if (profile.cycleTemplate) return;
-    setProfile(prev => {
-      const { weekTemplates, ...rest } = prev;
-      const hasLegacy = weekTemplates &&
-        Object.values(weekTemplates).some(w => w && Object.keys(w).length > 0);
-      return { ...rest, cycleTemplate: hasLegacy ? migrateWeekTemplatesToCycle(prev) : {} };
-    });
-  }, [profile.cycleTemplate, setProfile]);
-
-  // Migrate old weekAStart format to new schedulePattern shape
-  useEffect(() => {
-    const sp = profile.schedulePattern;
-    if (sp && sp.weekAStart && !sp.type) {
-      setProfile(prev => ({
-        ...prev,
-        schedulePattern: {
-          type: 'alternating',
-          cycleLength: 14,
-          cycleStart: sp.weekAStart,
-          labels: ['A', 'B'],
-          description: '',
-        },
-      }));
-    }
-  }, [profile.schedulePattern, setProfile]);
-
-  // Build the goal model for profiles created before it existed (runs once).
-  useEffect(() => {
-    if (!profile.goal) {
-      setProfile(prev => ({ ...prev, goal: migrateGoal(prev) }));
-    }
-  }, [profile.goal, setProfile]);
 
   // Reads fresh from localStorage and writes synchronously (same pattern as
   // useLocalStorageArray.add()) rather than relying solely on setProfile's

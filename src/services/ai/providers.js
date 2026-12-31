@@ -123,7 +123,7 @@ export async function sendToOpenRouter(apiKey, model, messages, systemPrompt) {
     headers: {
       'Authorization': `Bearer ${cleanKey}`,
       'Content-Type': 'application/json',
-      'HTTP-Referer': 'pump-fitness-app',
+      'HTTP-Referer': 'satis-app',
       'X-Title': 'Satis Fitness Coach',
     },
     body: JSON.stringify({

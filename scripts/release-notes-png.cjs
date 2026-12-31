@@ -57,7 +57,7 @@ ctx.fillStyle = '#06140c';
 ctx.font = 'bold 30px Arial';
 ctx.textBaseline = 'middle';
 ctx.textAlign = 'center';
-ctx.fillText('P', PAD + 30, 102);
+ctx.fillText('S', PAD + 30, 102);
 
 ctx.textAlign = 'left';
 ctx.fillStyle = '#f5f5f5';
