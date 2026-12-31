@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { CaretDownIcon, CaretRightIcon, CheckCircleIcon, LinkSimpleIcon } from '@phosphor-icons/react';
+import BoldText from '../ui/BoldText';
 import ChatBubble from '../ui/ChatBubble';
 import ProposalCard from './ProposalCard';
 
@@ -42,11 +43,10 @@ function CoachLine({ line }) {
       </div>
     );
   }
-  if (line.startsWith('|')) return <div className="font-mono text-xs overflow-x-auto">{line}</div>;
-  if (line.startsWith('- ')) return <div className="ml-2">• {line.slice(2)}</div>;
-  if (line.startsWith('## ')) return <div className="font-semibold text-text-strong mt-3 first:mt-0 mb-1">{line.slice(3)}</div>;
-  if (line.startsWith('**') && line.endsWith('**')) return <div className="font-semibold text-text-strong">{line.slice(2, -2)}</div>;
-  return <div>{line || <br />}</div>;
+  if (line.startsWith('|')) return <div className="font-mono text-xs overflow-x-auto"><BoldText>{line}</BoldText></div>;
+  if (line.startsWith('- ')) return <div className="ml-2">• <BoldText>{line.slice(2)}</BoldText></div>;
+  if (line.startsWith('## ')) return <div className="font-semibold text-text-strong mt-3 first:mt-0 mb-1"><BoldText>{line.slice(3)}</BoldText></div>;
+  return <div>{line ? <BoldText>{line}</BoldText> : <br />}</div>;
 }
 
 export default function ChatMessage({ message, disabled, onAnswerProposal }) {

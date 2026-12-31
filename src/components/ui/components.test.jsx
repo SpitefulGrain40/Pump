@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { BottomSheet, CountUp, ErrorNotice, IntakeRing, ProgressBar } from './index';
+import BoldText from './BoldText';
 import { useCoversPage } from './usePop';
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
@@ -116,5 +117,23 @@ describe('ErrorNotice', () => {
     const key = renderToStaticMarkup(<ErrorNotice error={{ text: 'No key', action: 'add-key' }} />);
     expect(key).toContain('Add key');
     expect(key).not.toContain('Try again');
+  });
+});
+
+describe('BoldText', () => {
+  const html = (text) => renderToStaticMarkup(<BoldText>{text}</BoldText>);
+  const plain = (text) => html(text).replace(/ class="[^"]*"/g, '');
+
+  it('shows bold inside a sentence, and a whole line', () => {
+    expect(plain('Done. **Leg day** is now on Saturday')).toBe('Done. <strong>Leg day</strong> is now on Saturday');
+    expect(plain('**Push** and **Pull**')).toBe('<strong>Push</strong> and <strong>Pull</strong>');
+  });
+
+  it('leaves other asterisks alone', () => {
+    expect(plain('2 ** 3 ** 4 and **unfinished')).toBe('2 ** 3 ** 4 and **unfinished');
+  });
+
+  it('never lets a reply add HTML', () => {
+    expect(plain('**<img src=x onerror=alert(1)>** <b>hi</b>')).toBe('<strong>&lt;img src=x onerror=alert(1)&gt;</strong> &lt;b&gt;hi&lt;/b&gt;');
   });
 });

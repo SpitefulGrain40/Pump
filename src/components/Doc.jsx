@@ -8,6 +8,7 @@ import { useSettings } from '../hooks/useSettings';
 import { sendToAnthropic, sendToCLI, sendToOpenRouter } from '../services/ai/providers';
 import BottomSheet from './ui/BottomSheet';
 import Button from './ui/Button';
+import BoldText from './ui/BoldText';
 import ChatBubble from './ui/ChatBubble';
 import ChatInput from './ui/ChatInput';
 import ErrorNotice from './ui/ErrorNotice';
@@ -319,7 +320,7 @@ ${transcript}`;
 
         {messages.map((msg, i) => (
           <ChatBubble key={i} from={msg.role} state={msg.isClosing ? 'closing' : undefined}>
-            <div className="whitespace-pre-wrap">{msg.content}</div>
+            <div className="whitespace-pre-wrap">{msg.role === 'user' ? msg.content : <BoldText>{msg.content}</BoldText>}</div>
           </ChatBubble>
         ))}
 
