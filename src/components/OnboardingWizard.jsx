@@ -26,7 +26,7 @@ const span = ({ min, max }) => `${min.toLocaleString('en-GB')}–${max.toLocaleS
 const STEPS = [
   { id: 'apikey', title: 'API key' },
   { id: 'basics', title: 'About you' },
-  { id: 'body', title: 'Height and weight' },
+  { id: 'body', title: 'Body' },
   { id: 'measurements', title: 'Measurements' },
   { id: 'goals', title: 'Goal' },
   { id: 'schedule', title: 'Schedule' },
@@ -208,6 +208,7 @@ export default function OnboardingWizard({ onComplete, onSkip }) {
       schedulePattern,
       goal,
       onboardingComplete: true,
+      onboardedAt: new Date().toISOString(),
     });
 
     if (formData.neckCircumference || formData.waistCircumference || formData.hipCircumference) {

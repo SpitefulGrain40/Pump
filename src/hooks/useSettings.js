@@ -216,13 +216,5 @@ export function useBackup() {
     keys.forEach((key) => localStorage.removeItem(key));
   };
 
-  const needsBackupReminder = () => {
-    if (!lastBackup) return true;
-    const daysSinceBackup = Math.floor(
-      (Date.now() - new Date(lastBackup).getTime()) / (1000 * 60 * 60 * 24)
-    );
-    return daysSinceBackup >= 7;
-  };
-
-  return { exportData, importData, clearAllData, lastBackup, needsBackupReminder };
+  return { exportData, importData, clearAllData, lastBackup };
 }
