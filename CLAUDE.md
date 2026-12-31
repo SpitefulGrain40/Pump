@@ -1,4 +1,6 @@
-# Pump — AI-Powered Mind & Body Coach
+# Satis (formerly Pump) — AI-Powered Mind & Body Coach
+
+> The app was renamed Satis on 2026-12-31. The repo, the `/Pump/` address, the Worker names, the backup format and every `pump-` storage key keep the old name **on purpose**: renaming or removing any of them loses the user's history or their installed app. Never change `start_url` or add an `id` to the manifest.
 
 ## Project Overview & Purpose
 
@@ -21,8 +23,8 @@ The philosophy is that mind and body health are equally important and need to be
 | Layer | Choice | Why |
 |-------|--------|-----|
 | Frontend | React 18 + Vite | Component model suits the modal/overlay-heavy UI; fast HMR for development |
-| Styling | Tailwind CSS 4 | Utility-first, OLED dark theme via CSS variables |
-| Icons | Lucide React | Consistent, lightweight icon set |
+| Styling | Tailwind CSS 4 | Utility-first, dark green Satis theme: tokens in `src/styles/satis-tokens.css`, component styles in `satis-ui.css`, shared parts in `src/components/ui/` |
+| Icons | Phosphor (`@phosphor-icons/react`) | Consistent icon set |
 | Charts | Chart.js + react-chartjs-2 | Weight trend and nutrition charts |
 | Dates | date-fns | Lightweight, tree-shakeable date handling |
 | Storage | localStorage | Zero-backend, privacy-first; all data stays on device |
@@ -412,7 +414,23 @@ The service worker uses a stamped cache name (`pump-YYYYMMDD-HHMMSS`, date **and
 
 ---
 
-## Current State (as of 2026-12-29)
+### Satis test site
+
+`npm run deploy:satis` builds and deploys to https://satis-test.spitefulgrain40.workers.dev (a separate web origin, so it never touches live data; fill it by restoring a backup). Prefer it to `deploy:test`, whose `/Pump/test/` shares localStorage with the live app. Ask before any Cloudflare deploy.
+
+## Current State (as of 2026-12-31): Satis
+
+- **Re-skin** of every screen. New saved data must go into backup, restore and clear-all in the same change (`useSettings.js`).
+- **Setup:** targets follow the chosen goal and pace (`calculateGoalTargets`, never below 1,200 kcal), answers are kept as you go (`pump-setup-draft`, never the API key), then Coach opens with one question (`utils/setupChat.js`, `pump-setup-chat`).
+- **Typing checks** (`utils/checks.js`) and plain AI errors (`utils/aiErrors.js`).
+- **Home:** first-day list for new people; backup reminder only after a week of use (`utils/firstDays.js`). Water log: `pump-water-logs`.
+- **Workout logger:** boxes start from the plan, last time beside them; a closed workout shows "Resume workout" (`utils/workoutSession.js`).
+- **Progress:** Garmin and Records start folded. Training lists watch sessions with their matching log, and logs on their own when there is no watch session (`listSessions` in `utils/garminSessions.js`).
+- **Records groups** (`utils/exerciseGroups.js`), first match wins: the user's choice (`pump-exercise-groups`), built-in list, words in the name, Coach's `group`, usual session. Coach is told to reuse exercise names in use, and `withKnownNames` fixes spelling differences. A custom Coach prompt replaces those instructions.
+- **AI replies** stay text: bold goes through `ui/BoldText.jsx`, never HTML.
+- **Going back:** the last Pump release is `c22082a`. It reads Satis data without loss (rehearsed 2026-12-31).
+
+## Earlier state (2026-12-29)
 
 - **Garmin** calories, deficit and training views; burned-vs-eaten on the Food tab.
 - **Workouts:** finishing ticks the schedule session from Home or Schedule; "Done, no review" option; Coach receives every completed set, not averages; Home starts the customised template.
@@ -470,7 +488,6 @@ The service worker uses a stamped cache name (`pump-YYYYMMDD-HHMMSS`, date **and
 - **Open Food Facts and custom User-Agent**: browsers can't set OFF's requested custom `User-Agent` header — reads still work, but this should be re-verified if OFF lookups start failing in the wild; `resolveNutrition` falls through to AI on any OFF error/empty result rather than hard-failing (observed live: an OFF network failure correctly produced "Configure AI provider" rather than a crash or a wrong silent match).
 
 ### Next Steps / Potential Improvements
-- App rename (current name "Pump" is a placeholder — "Satis" is the leading candidate)
 - OpenRouter tool use support (format varies by model — Claude models via OpenRouter may support Anthropic tool format)
 - Chat history pruning strategy (MAX_STORED_MESSAGES ~500) as localStorage grows over time
 - URL allowlist for Jina fetching (scheme validation: http/https only)
