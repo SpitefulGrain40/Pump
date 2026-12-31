@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { CaretRightIcon, CaretLeftIcon, UserIcon, RulerIcon, ScalesIcon, TargetIcon, PulseIcon, CalendarBlankIcon, KeyIcon, EyeIcon, EyeSlashIcon } from '@phosphor-icons/react';
+import { useEffect, useState } from 'react';
+import { CaretRightIcon, CaretLeftIcon, EyeIcon, EyeSlashIcon } from '@phosphor-icons/react';
 import { useUserProfile } from '../hooks/useUserProfile';
 import { useSettings } from '../hooks/useSettings';
 import {
@@ -15,19 +15,20 @@ import { INTENTS, INTENT_LABELS, INTENT_DESCRIPTIONS, DEFAULT_METRIC_FOR_INTENT,
 import { useMeasurementHistory } from '../hooks/useMeasurementHistory';
 import { useWeightHistory } from '../hooks/useWeightHistory';
 import { buildSetupNotes, openingMessage, saveSetupChat } from '../utils/setupChat';
+import { clearSetupDraft, readSetupDraft, saveSetupDraft } from '../utils/setupDraft';
 import Chip from './ui/Chip';
 
 const middle = ({ min, max }) => Math.round((min + max) / 2).toLocaleString('en-GB');
 const span = ({ min, max }) => `${min.toLocaleString('en-GB')}–${max.toLocaleString('en-GB')}`;
 
 const STEPS = [
-  { id: 'apikey', title: 'API Key', icon: KeyIcon },
-  { id: 'basics', title: 'Basics', icon: UserIcon },
-  { id: 'body', title: 'Body', icon: RulerIcon },
-  { id: 'measurements', title: 'Measurements', icon: ScalesIcon },
-  { id: 'goals', title: 'Goals', icon: TargetIcon },
-  { id: 'schedule', title: 'Schedule', icon: CalendarBlankIcon },
-  { id: 'complete', title: 'Complete', icon: PulseIcon },
+  { id: 'apikey', title: 'API key' },
+  { id: 'basics', title: 'About you' },
+  { id: 'body', title: 'Height and weight' },
+  { id: 'measurements', title: 'Measurements' },
+  { id: 'goals', title: 'Goal' },
+  { id: 'schedule', title: 'Schedule' },
+  { id: 'complete', title: 'Summary' },
 ];
 
 const SCHEDULE_TYPES = [
@@ -37,12 +38,16 @@ const SCHEDULE_TYPES = [
   { value: 'custom', label: 'Custom', desc: 'Set your own cycle length' },
 ];
 
+const getNextMonday = () => format(startOfWeek(addDays(new Date(), 7), { weekStartsOn: 1 }), 'yyyy-MM-dd');
+
 export default function OnboardingWizard({ onComplete, onSkip }) {
   const { profile, updateProfile } = useUserProfile();
   const { aiSettings, updateAISettings } = useSettings();
   const { logMeasurement } = useMeasurementHistory();
   const { logWeight } = useWeightHistory();
-  const [step, setStep] = useState(0);
+  const [draft] = useState(readSetupDraft);
+  // The key isn't in the draft. Without one, start again from its step.
+  const [step, setStep] = useState(aiSettings.anthropicKey ? Math.min(draft.step, STEPS.length - 1) : 0);
   const [showApiKey, setShowApiKey] = useState(false);
   const [formData, setFormData] = useState({
     apiKey: aiSettings.anthropicKey || '',
@@ -60,27 +65,25 @@ export default function OnboardingWizard({ onComplete, onSkip }) {
     pace: DEFAULT_PACE,
     physicalNotes: profile.physicalNotes || '',
     scheduleType: profile.schedulePattern?.type || 'alternating',
-    cycleStart: profile.schedulePattern?.cycleStart || profile.schedulePattern?.weekAStart || '',
+    cycleStart: profile.schedulePattern?.cycleStart || profile.schedulePattern?.weekAStart || getNextMonday(),
     label0: profile.schedulePattern?.labels?.[0] || 'A',
     label1: profile.schedulePattern?.labels?.[1] || 'B',
     shiftOn: 4,
     shiftOff: 4,
     customCycleWeeks: 2,
+    ...draft.answers,
   });
+
+  useEffect(() => saveSetupDraft(step, formData), [step, formData]);
 
   const update = (field, value) => {
     setFormData((prev) => ({ ...prev, [field]: value }));
   };
 
-  const getNextMonday = () => {
-    const today = new Date();
-    const monday = startOfWeek(addDays(today, 7), { weekStartsOn: 1 });
-    return format(monday, 'yyyy-MM-dd');
-  };
-
   const getSchedulePattern = () => {
     const { scheduleType, cycleStart, label0, label1, shiftOn, shiftOff, customCycleWeeks } = formData;
-    const start = cycleStart || getNextMonday();
+    // A fixed week has no date to choose
+    const start = scheduleType === 'fixed' ? getNextMonday() : cycleStart;
     switch (scheduleType) {
       case 'fixed':
         return { type: 'fixed', cycleLength: 7, cycleStart: start, labels: [label0 || 'Week'], description: '' };
@@ -125,27 +128,28 @@ export default function OnboardingWizard({ onComplete, onSkip }) {
   // Gentler and faster paces don't carry over between losing and gaining
   const chooseIntent = (intent) => setFormData((prev) => ({ ...prev, intent, pace: DEFAULT_PACE }));
 
-  const canProceed = () => {
+  // Why Continue is off, or null when it's on
+  const getBlocker = () => {
+    const missing = (fields) => fields.filter(([key]) => !(formData[key] > 0)).map(([, label]) => label);
+    const list = (labels) => (labels.length ? `Add your ${labels.join(' and ')} to continue.` : null);
     switch (STEPS[step].id) {
       case 'apikey':
-        return formData.apiKey.trim().length > 10;
+        return formData.apiKey.trim().length > 10 ? null : 'Paste your API key to continue.';
       case 'basics':
-        return formData.name.trim() && formData.age > 0;
+        return list([...(formData.name.trim() ? [] : ['name']), ...missing([['age', 'age']])]);
       case 'body':
-        return formData.height > 0 && formData.currentWeight > 0;
+        return list(missing([['height', 'height'], ['currentWeight', 'weight']]));
       case 'measurements':
-        return formData.neckCircumference > 0 && formData.waistCircumference > 0 &&
-          (formData.gender === 'male' || formData.hipCircumference > 0);
-      case 'goals':
-        // Intent always has a default; target weight and date are both optional.
-        return !!formData.intent;
+        return list(missing([
+          ['neckCircumference', 'neck'], ['waistCircumference', 'waist'], ...(formData.gender === 'female' ? [['hipCircumference', 'hip']] : []),
+        ]).map((label, i, all) => (i === all.length - 1 ? `${label} size` : label)));
       case 'schedule':
-        // fixed schedule doesn't need a date (uses current week)
-        return formData.scheduleType === 'fixed' ? true : !!formData.cycleStart;
+        return formData.cycleStart ? null : 'Choose a start date to continue.';
       default:
-        return true;
+        return null;
     }
   };
+  const blocker = getBlocker();
 
   const handleNext = () => {
     if (STEPS[step].id === 'apikey') {
@@ -224,6 +228,7 @@ export default function OnboardingWizard({ onComplete, onSkip }) {
     const history = JSON.parse(localStorage.getItem('pump-chat-history') || '[]');
     localStorage.setItem('pump-chat-history', JSON.stringify([...history, openingMessage(formData.name.trim().split(' ')[0])]));
 
+    clearSetupDraft();
     setTimeout(() => { onComplete?.(); }, 100);
   };
 
@@ -469,29 +474,21 @@ export default function OnboardingWizard({ onComplete, onSkip }) {
               <div>
                 <label className="text-sm text-text-muted block mb-1">
                   {formData.scheduleType === 'rotating'
-                    ? 'First day of current "on" shift'
+                    ? 'First day of any "on" shift'
                     : `Monday when "${formData.label0 || 'A'}" starts`}
                 </label>
                 <input type="date" value={formData.cycleStart} onChange={(e) => update('cycleStart', e.target.value)}
-                  autoFocus
                   className="w-full bg-surface border border-border-strong rounded-lg px-4 py-3 focus:outline-none focus:border-accent" />
-                <button onClick={() => update('cycleStart', getNextMonday())} className="mt-2 text-sm text-accent">
-                  Use next Monday ({format(new Date(getNextMonday()), 'MMM d')})
-                </button>
+                {formData.cycleStart !== getNextMonday() && (
+                  <button type="button" onClick={() => update('cycleStart', getNextMonday())} className="min-h-11 text-sm text-accent">
+                    Use next Monday ({format(new Date(getNextMonday()), 'd MMM')})
+                  </button>
+                )}
               </div>
             )}
 
             {formData.scheduleType === 'fixed' && (
-              <div>
-                {!formData.cycleStart ? (
-                  <button onClick={() => update('cycleStart', getNextMonday())}
-                    className="w-full py-2 bg-accent/10 text-accent rounded-lg text-sm">
-                    Confirm — use this Monday as start ({format(new Date(getNextMonday()), 'MMM d')})
-                  </button>
-                ) : (
-                  <p className="text-sm text-success">✓ Starting {format(new Date(formData.cycleStart), 'MMM d, yyyy')}</p>
-                )}
-              </div>
+              <p className="text-sm text-text-muted">Starts on Monday {format(new Date(getNextMonday()), 'd MMMM')}.</p>
             )}
           </div>
         );
@@ -560,28 +557,13 @@ export default function OnboardingWizard({ onComplete, onSkip }) {
     <div className="flex flex-col h-full">
       <div className="p-4 border-b border-border">
         <div className="flex items-center justify-between mb-3">
-          <span className="text-xs text-text-muted">Setup</span>
+          <p role="status" className="text-sm font-semibold text-text-strong">Step {step + 1} of {STEPS.length} · {STEPS[step].title}</p>
           <button
             onClick={() => onSkip?.()}
             className="text-xs text-text-muted underline underline-offset-2"
           >
             Restore backup instead
           </button>
-        </div>
-        <div className="flex items-center justify-between mb-2">
-          {STEPS.map((s, i) => {
-            const Icon = s.icon;
-            const isActive = i === step;
-            const isComplete = i < step;
-            return (
-              <div key={s.id}
-                className={`flex items-center justify-center w-10 h-10 rounded-full transition-colors ${
-                  isActive ? 'bg-accent text-bg' : isComplete ? 'bg-accent/20 text-accent' : 'bg-surface text-text-muted'
-                }`}>
-                <Icon size={18} />
-              </div>
-            );
-          })}
         </div>
         <div className="h-1 bg-surface rounded-full overflow-hidden">
           <div className="h-full bg-accent transition-all duration-300"
@@ -593,6 +575,7 @@ export default function OnboardingWizard({ onComplete, onSkip }) {
         {renderStep()}
       </div>
 
+      {blocker && <p id="setup-blocker" className="px-4 pb-3 text-sm text-text-muted text-center">{blocker}</p>}
       <div className="p-4 border-t border-border flex gap-3">
         {step > 0 && step < STEPS.length - 1 && (
           <button onClick={handleBack}
@@ -602,7 +585,7 @@ export default function OnboardingWizard({ onComplete, onSkip }) {
           </button>
         )}
         {step < STEPS.length - 1 ? (
-          <button onClick={handleNext} disabled={!canProceed()}
+          <button onClick={handleNext} disabled={!!blocker} aria-describedby={blocker ? 'setup-blocker' : undefined}
             className="flex-1 flex items-center justify-center gap-2 py-3 bg-accent text-bg rounded-xl font-medium disabled:opacity-50">
             Continue
             <CaretRightIcon size={20} />

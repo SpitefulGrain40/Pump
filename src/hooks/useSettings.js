@@ -2,6 +2,7 @@ import { useLocalStorage } from './useLocalStorage';
 import { upgradeModelId } from '../utils/models';
 import { disableReminders } from '../services/reminders';
 import { DEFAULT_AI_SETTINGS } from '../utils/dataSchemas';
+import { clearSetupDraft } from '../utils/setupDraft';
 import { useEffect } from 'react';
 
 export function useSettings() {
@@ -167,6 +168,9 @@ export function useBackup() {
           }
         }
 
+        // Setup isn't needed any more, so forget any half-finished answers
+        if (data.profile != null) clearSetupDraft();
+
         resolve({ success: true, exportedAt: data.exportedAt, skipped });
       };
 
@@ -187,6 +191,7 @@ export function useBackup() {
       'pump-schedule-view',
       'pump-water-logs',
       'pump-setup-chat',
+      'pump-setup-draft',
       'pump-reminders',
       'pump-energy-overrides',
       'pump-ai-settings',
