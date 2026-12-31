@@ -1,4 +1,4 @@
-const CACHE_NAME = 'pump-20261230-000441';
+const CACHE_NAME = 'pump-20261231-155549';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
@@ -66,7 +66,7 @@ self.addEventListener('fetch', (event) => {
 self.addEventListener('push', (event) => {
   const hour = new Date().getHours();
   const meal = hour < 11 ? 'breakfast' : hour < 16 ? 'lunch' : 'dinner';
-  event.waitUntil(self.registration.showNotification('Pump', {
+  event.waitUntil(self.registration.showNotification('Satis', {
     body: `Time to log your ${meal}?`,
     icon: 'icon-192.png',
     tag: 'food-reminder',
