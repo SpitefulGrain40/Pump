@@ -4,6 +4,7 @@ import { CaretDownIcon, RulerIcon } from '@phosphor-icons/react';
 import { useMeasurementHistory } from '../../hooks/useMeasurementHistory';
 import { useUserProfile } from '../../hooks/useUserProfile';
 import { useWeightHistory } from '../../hooks/useWeightHistory';
+import { checkWeight } from '../../utils/checks';
 import { showToast } from '../../utils/toast';
 import Button from '../ui/Button';
 import Input from '../ui/Input';
@@ -24,8 +25,9 @@ function WeighIn() {
   const save = (e) => {
     e.preventDefault();
     const weight = toNumber(text);
-    if (weight == null || weight < 30 || weight > 300) {
-      setError('Enter a weight between 30 and 300 kg.');
+    const problem = weight == null ? 'Enter your weight in kg.' : checkWeight(weight);
+    if (problem) {
+      setError(problem);
       return;
     }
     setError(null);
@@ -38,12 +40,12 @@ function WeighIn() {
     <form onSubmit={save}>
       <div className="flex gap-2.5">
         <div className="relative flex-1">
-          <Input inputMode="decimal" aria-label="Weight in kg" value={text} onChange={(e) => setText(e.target.value)} />
+          <Input inputMode="decimal" aria-label="Weight in kg" aria-invalid={!!error} aria-describedby={error ? 'weigh-in-error' : undefined} value={text} onChange={(e) => setText(e.target.value)} />
           <span className="absolute right-4 top-1/2 -translate-y-1/2 text-[13px] text-text-muted">kg</span>
         </div>
         <Button type="submit">Save</Button>
       </div>
-      {error && <p role="alert" className="text-[13px] text-danger mt-1.5">{error}</p>}
+      {error && <p id="weigh-in-error" role="alert" className="text-[13px] text-danger mt-1.5">{error}</p>}
       {latest && <p className="text-xs text-text-muted mt-1.5">Last: {latest.weight} kg on {format(parseISO(latest.date), 'd MMM')}</p>}
     </form>
   );

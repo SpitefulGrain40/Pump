@@ -16,6 +16,8 @@ import { useMeasurementHistory } from '../hooks/useMeasurementHistory';
 import { useWeightHistory } from '../hooks/useWeightHistory';
 import { buildSetupNotes, openingMessage, saveSetupChat } from '../utils/setupChat';
 import { clearSetupDraft, readSetupDraft, saveSetupDraft } from '../utils/setupDraft';
+import { checkHeight, checkTargetWeight, checkWeight } from '../utils/checks';
+import CheckedInput from './ui/CheckedInput';
 import Chip from './ui/Chip';
 
 const middle = ({ min, max }) => Math.round((min + max) / 2).toLocaleString('en-GB');
@@ -128,6 +130,12 @@ export default function OnboardingWizard({ onComplete, onSkip }) {
   // Gentler and faster paces don't carry over between losing and gaining
   const chooseIntent = (intent) => setFormData((prev) => ({ ...prev, intent, pace: DEFAULT_PACE }));
 
+  const checkTarget = (value) => checkTargetWeight(value, formData);
+
+  const number = (field, label, props) => (
+    <CheckedInput key={field} label={label} value={formData[field]} onChange={(e) => update(field, e.target.value)} {...props} />
+  );
+
   // Why Continue is off, or null when it's on
   const getBlocker = () => {
     const missing = (fields) => fields.filter(([key]) => !(formData[key] > 0)).map(([, label]) => label);
@@ -138,7 +146,11 @@ export default function OnboardingWizard({ onComplete, onSkip }) {
       case 'basics':
         return list([...(formData.name.trim() ? [] : ['name']), ...missing([['age', 'age']])]);
       case 'body':
+        if (checkHeight(formData.height)) return 'Check your height to continue.';
+        if (checkWeight(formData.currentWeight)) return 'Check your weight to continue.';
         return list(missing([['height', 'height'], ['currentWeight', 'weight']]));
+      case 'goals':
+        return checkTarget(formData.targetWeight) ? 'Check your target weight to continue.' : null;
       case 'measurements':
         return list(missing([
           ['neckCircumference', 'neck'], ['waistCircumference', 'waist'], ...(formData.gender === 'female' ? [['hipCircumference', 'hip']] : []),
@@ -299,12 +311,7 @@ export default function OnboardingWizard({ onComplete, onSkip }) {
                 </button>
               </div>
             </div>
-            <div>
-              <label className="text-sm text-text-muted block mb-1">Age</label>
-              <input type="number" value={formData.age} onChange={(e) => update('age', e.target.value)}
-                placeholder="Years"
-                className="w-full bg-surface border border-border-strong rounded-lg px-4 py-3 focus:outline-none focus:border-accent" />
-            </div>
+            {number('age', 'Age', { placeholder: 'Years', inputMode: 'numeric' })}
           </div>
         );
 
@@ -313,18 +320,8 @@ export default function OnboardingWizard({ onComplete, onSkip }) {
           <div className="space-y-4">
             <h2 className="text-xl">Body stats</h2>
             <p className="text-text-muted text-sm">Your current height and weight.</p>
-            <div>
-              <label className="text-sm text-text-muted block mb-1">Height (cm)</label>
-              <input type="number" value={formData.height} onChange={(e) => update('height', e.target.value)}
-                placeholder="e.g. 180" autoFocus
-                className="w-full bg-surface border border-border-strong rounded-lg px-4 py-3 focus:outline-none focus:border-accent" />
-            </div>
-            <div>
-              <label className="text-sm text-text-muted block mb-1">Current weight (kg)</label>
-              <input type="number" step="0.1" value={formData.currentWeight} onChange={(e) => update('currentWeight', e.target.value)}
-                placeholder="e.g. 85.5"
-                className="w-full bg-surface border border-border-strong rounded-lg px-4 py-3 focus:outline-none focus:border-accent" />
-            </div>
+            {number('height', 'Height (cm)', { placeholder: 'e.g. 180', autoFocus: true, check: checkHeight })}
+            {number('currentWeight', 'Current weight (kg)', { placeholder: 'e.g. 85.5', check: checkWeight })}
           </div>
         );
 
@@ -333,29 +330,9 @@ export default function OnboardingWizard({ onComplete, onSkip }) {
           <div className="space-y-4">
             <h2 className="text-xl">Body measurements</h2>
             <p className="text-text-muted text-sm">For accurate body fat calculation (Navy Method).</p>
-            <div>
-              <label className="text-sm text-text-muted block mb-1">Neck circumference (cm)</label>
-              <p className="text-xs text-text-muted mb-2">Measure at the narrowest point, below Adam's apple</p>
-              <input type="number" step="0.1" value={formData.neckCircumference} onChange={(e) => update('neckCircumference', e.target.value)}
-                placeholder="e.g. 38" autoFocus
-                className="w-full bg-surface border border-border-strong rounded-lg px-4 py-3 focus:outline-none focus:border-accent" />
-            </div>
-            <div>
-              <label className="text-sm text-text-muted block mb-1">Waist circumference (cm)</label>
-              <p className="text-xs text-text-muted mb-2">Measure at navel level, relaxed (don't suck in)</p>
-              <input type="number" step="0.1" value={formData.waistCircumference} onChange={(e) => update('waistCircumference', e.target.value)}
-                placeholder="e.g. 90"
-                className="w-full bg-surface border border-border-strong rounded-lg px-4 py-3 focus:outline-none focus:border-accent" />
-            </div>
-            {formData.gender === 'female' && (
-              <div>
-                <label className="text-sm text-text-muted block mb-1">Hip circumference (cm)</label>
-                <p className="text-xs text-text-muted mb-2">Measure at the widest point</p>
-                <input type="number" step="0.1" value={formData.hipCircumference} onChange={(e) => update('hipCircumference', e.target.value)}
-                  placeholder="e.g. 100"
-                  className="w-full bg-surface border border-border-strong rounded-lg px-4 py-3 focus:outline-none focus:border-accent" />
-              </div>
-            )}
+            {number('neckCircumference', 'Neck (cm)', { hint: "Measure at the narrowest point, below the Adam's apple", placeholder: 'e.g. 38', autoFocus: true })}
+            {number('waistCircumference', 'Waist (cm)', { hint: "Measure level with your navel, relaxed (don't suck in)", placeholder: 'e.g. 90' })}
+            {formData.gender === 'female' && number('hipCircumference', 'Hips (cm)', { hint: 'Measure at the widest point', placeholder: 'e.g. 100' })}
           </div>
         );
 
@@ -377,12 +354,7 @@ export default function OnboardingWizard({ onComplete, onSkip }) {
                 </button>
               ))}
             </div>
-            <label className="block mt-3 text-sm text-text-muted">
-              Target weight (kg, optional)
-              <input type="number" step="0.1" value={formData.targetWeight}
-                onChange={(e) => update('targetWeight', e.target.value)}
-                className="mt-1 w-full bg-bg border border-border-strong rounded-lg px-3 py-2 focus:outline-none focus:border-accent" />
-            </label>
+            {number('targetWeight', 'Target weight (kg, optional)', { check: checkTarget })}
             <div>
               <label className="text-sm text-text-muted block mb-1">Target date</label>
               <input type="date" value={formData.targetDate} onChange={(e) => update('targetDate', e.target.value)}

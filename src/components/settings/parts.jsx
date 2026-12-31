@@ -1,5 +1,6 @@
 import { useId, useState } from 'react';
-import Input from '../ui/Input';
+import { checkRangeEnd } from '../../utils/checks';
+import CheckedInput from '../ui/CheckedInput';
 
 export const LINK = 'text-accent underline underline-offset-2';
 
@@ -25,23 +26,49 @@ export function Select({ label, children, ...rest }) {
 }
 
 // A number box that saves as you type. onChange gets a number, or null when empty.
-// The text is held while typing, so "81." doesn't jump about.
-export function NumberInput({ value, onChange, ...rest }) {
+// The text is held while typing, so "81." doesn't jump about. With a check, a likely
+// mistake stays in the box with its message and isn't saved.
+export function NumberInput({ value, onChange, check, ...rest }) {
   const [text, setText] = useState(null);
   return (
-    <Input
-      type="number"
-      inputMode="decimal"
+    <CheckedInput
+      check={check}
       value={text ?? value ?? ''}
       onChange={(e) => {
         setText(e.target.value);
         const number = parseFloat(e.target.value);
-        onChange(Number.isFinite(number) ? number : null);
+        if (!check?.(number)) onChange(Number.isFinite(number) ? number : null);
       }}
-      onBlur={() => setText(null)}
+      onBlur={() => !check?.(text) && setText(null)}
       {...rest}
     />
   );
+}
+
+// A lowest and a highest that have to agree. Neither is saved until both make sense.
+export function RangeInputs({ value, onChange, check, labels }) {
+  const [text, setText] = useState({});
+  const [edited, setEdited] = useState('max'); // where to show that they clash
+  const typed = { min: text.min ?? value?.min ?? '', max: text.max ?? value?.max ?? '' };
+  const problemWith = (end, range) => check(range[end]) || (end === edited ? checkRangeEnd(end, range, check) : null);
+  const agrees = (range) => !checkRangeEnd('min', range, check) && !checkRangeEnd('max', range, check);
+  const toNumber = (raw) => (Number.isNaN(parseFloat(raw)) ? null : Math.round(parseFloat(raw)));
+
+  return ['min', 'max'].map((end, i) => (
+    <CheckedInput
+      key={end}
+      label={labels[i]}
+      value={typed[end]}
+      check={() => problemWith(end, typed)}
+      onChange={(e) => {
+        const next = { ...typed, [end]: e.target.value };
+        setText(next);
+        setEdited(end);
+        if (agrees(next)) onChange({ min: toNumber(next.min), max: toNumber(next.max) });
+      }}
+      onBlur={() => agrees(typed) && setText({})}
+    />
+  ));
 }
 
 // One of a set of choices

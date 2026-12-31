@@ -4,8 +4,9 @@ import { useMeasurementHistory } from '../../hooks/useMeasurementHistory';
 import { INTENTS, PRIMARY_METRICS, INTENT_LABELS, INTENT_DESCRIPTIONS, DEFAULT_METRIC_FOR_INTENT } from '../../utils/goal';
 import { getMetric } from '../../utils/metrics';
 import { DEFAULT_WATER_LITRES } from '../../utils/water';
+import { checkCalories, checkHeight, checkProtein, checkTargetWeight, checkWater, checkWeight } from '../../utils/checks';
 import Input from '../ui/Input';
-import { Group, Note, NumberInput, Option, Select } from './parts';
+import { Group, Note, NumberInput, Option, RangeInputs, Select } from './parts';
 
 const NO_GOAL = { intent: 'maintain', primaryMetric: 'weight', targets: {} };
 
@@ -38,12 +39,6 @@ export default function ProfileSettings() {
   const setGoal = (changes) => updateProfile({ goal: { ...goal, ...changes } });
   const setTarget = (changes) => setGoal({ targets: { ...goal.targets, [goal.primaryMetric]: { ...target, ...changes } } });
 
-  // calorieTarget and proteinTarget, each with a min and max
-  const range = (key, end) => ({
-    value: profile[key]?.[end],
-    onChange: (value) => updateProfile({ [key]: { ...profile[key], [end]: value === null ? null : Math.round(value) } }),
-  });
-
   const pattern = profile.schedulePattern;
   const female = profile.gender === 'female';
 
@@ -58,8 +53,8 @@ export default function ProfileSettings() {
             <option value="female">Female</option>
           </Select>
           <NumberInput label="Age" value={profile.age} onChange={(age) => updateProfile({ age })} />
-          <NumberInput label="Height (cm)" value={profile.height} onChange={(height) => updateProfile({ height })} />
-          <NumberInput label="Weight (kg)" value={profile.currentWeight} onChange={setWeight} />
+          <NumberInput label="Height (cm)" check={checkHeight} value={profile.height} onChange={(height) => updateProfile({ height })} />
+          <NumberInput label="Weight (kg)" check={checkWeight} value={profile.currentWeight} onChange={setWeight} />
         </div>
       </Group>
 
@@ -100,7 +95,13 @@ export default function ProfileSettings() {
         </div>
         {metric.supportsTarget ? (
           <div className="grid grid-cols-2 gap-3">
-            <NumberInput key={metric.label} label={`Target (${metric.unit})`} value={target?.value} onChange={(value) => setTarget({ value })} />
+            <NumberInput
+              key={metric.label}
+              label={`Target (${metric.unit})`}
+              check={goal.primaryMetric === 'weight' ? (value) => checkTargetWeight(value, { intent: goal.intent, currentWeight: profile.currentWeight }) : undefined}
+              value={target?.value}
+              onChange={(value) => setTarget({ value })}
+            />
             <Input label="Target date" type="date" value={target?.date ?? ''} onChange={(e) => setTarget({ date: e.target.value || null })} />
           </div>
         ) : (
@@ -110,14 +111,13 @@ export default function ProfileSettings() {
 
       <Group title="Daily targets">
         <div className="grid grid-cols-2 gap-3">
-          <NumberInput label="Lowest kcal" {...range('calorieTarget', 'min')} />
-          <NumberInput label="Highest kcal" {...range('calorieTarget', 'max')} />
-          <NumberInput label="Lowest protein (g)" {...range('proteinTarget', 'min')} />
-          <NumberInput label="Highest protein (g)" {...range('proteinTarget', 'max')} />
+          <RangeInputs labels={['Lowest kcal', 'Highest kcal']} check={checkCalories} value={profile.calorieTarget} onChange={(calorieTarget) => updateProfile({ calorieTarget })} />
+          <RangeInputs labels={['Lowest protein (g)', 'Highest protein (g)']} check={checkProtein} value={profile.proteinTarget} onChange={(proteinTarget) => updateProfile({ proteinTarget })} />
         </div>
-        <NumberInput label="TDEE (kcal)" value={profile.tdee} onChange={(tdee) => updateProfile({ tdee: tdee === null ? null : Math.round(tdee) })} />
+        <NumberInput label="TDEE (kcal)" check={checkCalories} value={profile.tdee} onChange={(tdee) => updateProfile({ tdee: tdee === null ? null : Math.round(tdee) })} />
         <NumberInput
           label="Water (litres)"
+          check={checkWater}
           placeholder={`Default: ${DEFAULT_WATER_LITRES}`}
           value={profile.waterTarget}
           onChange={(waterTarget) => updateProfile({ waterTarget })}
