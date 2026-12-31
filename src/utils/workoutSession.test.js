@@ -145,3 +145,7 @@ describe('startLabel', () => {
     expect(startLabel('2027-01-04', 'lunch')).toBe('Start workout');
   });
 });
+
+it("keeps Coach's group on an exercise for the log", () => {
+  expect(prepareExercise({ name: 'Get-Up', sets: 1, reps: 3, group: 'core' }).group).toBe('core');
+});

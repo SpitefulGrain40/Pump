@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { EXERCISE_LIBRARY } from './dataSchemas';
-import { groupFromName, groupFromSession } from './exerciseGroups';
+import { groupFromName, groupFromSession, knownExercises, withKnownNames } from './exerciseGroups';
 
 const cases = {
   push: ['DB Bench Press', 'Incline DB Press', 'Seated Shoulder Press', 'Push-Ups', 'Weighted Dips', 'Cable Flyes', 'Overhead Tricep Extension', 'Skullcrushers', 'DB Lateral Raise', 'Pec Deck', 'Triceps Pushdown', 'Arnold Presses'],
@@ -30,5 +30,23 @@ describe('groupFromSession', () => {
   it('reads custom types, and ignores ones that do not say', () => {
     expect(groupFromSession('pull_b')).toBe('pull');
     expect(['bike', 'strength', undefined].map(groupFromSession)).toEqual([null, null, null]);
+  });
+});
+
+describe('names Coach uses', () => {
+  it('lists every name once, newest log first, then the saved workouts', () => {
+    const logs = [{ date: '2026-12-01', exercises: [{ name: 'Squat' }, { name: 'DB Row' }] }, { date: '2026-12-08', exercises: [{ name: 'DB Bench Press' }, { name: 'Squat' }] }];
+    expect(knownExercises(logs, { push: { exercises: [{ name: 'Dips' }, { name: 'DB Row' }] }, rest: {} })).toEqual(['DB Bench Press', 'Squat', 'DB Row', 'Dips']);
+    expect(knownExercises([], null)).toEqual([]);
+  });
+
+  it('keeps to a name in use when only the spelling differs', () => {
+    const known = ['DB Bench Press', 'Pull-Ups', 'KB Swing'];
+    const names = (...list) => withKnownNames(list.map((name) => ({ name, sets: 3 })), known).map((ex) => ex.name);
+    expect(names('Dumbbell bench press', 'Pull Up', 'pullups', 'Kettlebell Swings', 'DB Bench Press')).toEqual(['DB Bench Press', 'Pull-Ups', 'Pull-Ups', 'KB Swing', 'DB Bench Press']);
+  });
+
+  it('leaves a different exercise alone', () => {
+    expect(withKnownNames([{ name: 'Incline DB Bench Press', group: 'push' }], ['DB Bench Press'])).toEqual([{ name: 'Incline DB Bench Press', group: 'push' }]);
   });
 });

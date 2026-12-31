@@ -17,6 +17,7 @@ import ChatInput from './ui/ChatInput';
 import ErrorNotice from './ui/ErrorNotice';
 import Chip from './ui/Chip';
 import Input from './ui/Input';
+import { knownExercises, withKnownNames } from '../utils/exerciseGroups';
 import { hideToast, showToast } from '../utils/toast';
 import {
   CHECKIN_REQUEST, isCheckinActive, splitCommands, describeChanges,
@@ -165,6 +166,7 @@ export default function Coach() {
 
   const executeCommands = (commands) => {
     const executed = [];
+    const matchNames = (exercises) => withKnownNames(exercises, knownExercises(workoutLogs, templates));
 
     commands.forEach((cmd) => {
       try {
@@ -214,8 +216,9 @@ export default function Coach() {
         } else if (cmd.type === 'LOG_WORKOUT' && cmd.data.date && cmd.data.exercises) {
           // Log the workout with exercise details
           const workoutDate = cmd.data.date;
-          const exercises = cmd.data.exercises.map(ex => ({
+          const exercises = matchNames(cmd.data.exercises).map(ex => ({
             name: ex.name,
+            group: ex.group,
             actual: {
               sets: ex.reps.map(() => true),
               reps: ex.reps,
@@ -339,8 +342,9 @@ export default function Coach() {
         } else if (cmd.type === 'UPDATE_TEMPLATE' && cmd.data) {
           const { action, template, exercise, updates } = cmd.data;
           if (action === 'add' && template && exercise) {
-            addExercise(template, exercise);
-            executed.push(`✓ Added "${exercise.name}" to ${template} template`);
+            const [added] = matchNames([exercise]);
+            addExercise(template, added);
+            executed.push(`✓ Added "${added.name}" to ${template} template`);
           } else if (action === 'remove' && template && cmd.data.exerciseName) {
             removeExercise(template, cmd.data.exerciseName);
             executed.push(`✓ Removed "${cmd.data.exerciseName}" from ${template} template`);
@@ -351,7 +355,7 @@ export default function Coach() {
           } else if (cmd.type === 'SET_TEMPLATE' && cmd.data) {
             const { template, exercises } = cmd.data;
             if (template && Array.isArray(exercises)) {
-              setTemplate(template, exercises);
+              setTemplate(template, matchNames(exercises));
               executed.push(`✓ Set ${template} template: ${exercises.length} exercises`);
             }
           }

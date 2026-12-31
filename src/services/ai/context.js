@@ -1,6 +1,9 @@
 import { format, parseISO, differenceInDays, subDays, addDays } from 'date-fns';
 import { getCyclePosition, getPhaseLabel, getPhaseLabelByPosition, resolveDaySchedule } from '../../utils/schedule';
 import { getNavyBodyFat } from '../../utils/calculations';
+import { knownExercises } from '../../utils/exerciseGroups';
+
+const MAX_EXERCISE_NAMES = 150;
 
 // Build memory section for system prompt
 function formatMemories(memories) {
@@ -463,10 +466,10 @@ When the user wants to log or update data, include these commands in your respon
   Items array holds only food rows (no "Total" row — totals go in the separate object). Log ONLY items in the current message; don't re-log existing meal items. For a past date (max 2 days), add "date": "YYYY-MM-DD". Today is ${format(new Date(), 'yyyy-MM-dd')}; defaults to today.
 - Log weight: [LOG_WEIGHT: {"weight": 82.0}]
 - Log measurements: [LOG_MEASUREMENT: {"waist": 88, "neck": 40, "hip": 100, "bodyFatManual": 18}] (all fields optional; body fat auto-computed from waist/neck/hip if omitted)
-- Log workout performance: [LOG_WORKOUT: {"date": "2026-06-01", "exercises": [{"name": "Bench Press", "sets": 4, "reps": [8, 8, 8, 7], "weight": [80, 80, 80, 80]}, {"name": "Overhead Press", "sets": 3, "reps": [10, 10, 9], "weight": [50, 50, 50]}], "notes": "Felt strong today"}]
+- Log workout performance: [LOG_WORKOUT: {"date": "2026-06-01", "exercises": [{"name": "Bench Press", "sets": 4, "reps": [8, 8, 8, 7], "weight": [80, 80, 80, 80], "group": "push"}, {"name": "Overhead Press", "sets": 3, "reps": [10, 10, 9], "weight": [50, 50, 50], "group": "push"}], "notes": "Felt strong today"}]
   - date: The date of the workout (YYYY-MM-DD format)
   - exercises: Array of exercises performed
-  - Each exercise has: name, sets (number), reps (array per set), weight (array per set in kg)
+  - Each exercise has: name, sets (number), reps (array per set), weight (array per set in kg), group (see Exercise names below)
   - notes: Optional notes about the session
   - This also marks the workout as complete for that day
 - Update profile: [UPDATE_PROFILE: {"fieldName": "value"}]
@@ -480,13 +483,19 @@ When the user wants to log or update data, include these commands in your respon
     - physicalNotes (string), activityLevel ("sedentary"|"light"|"moderate"|"active"|"veryActive")
   - When user reports measurements, ALWAYS save them with the full field name above. Body fat (Navy) is auto-recomputed from these measurements — never set bodyFatPercentage directly from a Navy calc, set the measurements and let the system recompute.
   - bodyFatManual is for user-reported DEXA/scan/scale readings only, not for storing your own Navy calculation.
-- **Modify workout templates**: [UPDATE_TEMPLATE: {"template": "push", "action": "add", "exercise": {"name": "Exercise Name", "sets": 3, "reps": 10, "weight": 20}}]
+- **Modify workout templates**: [UPDATE_TEMPLATE: {"template": "push", "action": "add", "exercise": {"name": "Exercise Name", "sets": 3, "reps": 10, "weight": 20, "group": "push"}}]
   - action: "add" | "remove" | "update"
   - template: any template key — built-in (push, pull, legs, bike, core) or custom (push_b, pull_a, etc.)
   - For remove: {"template": "push", "action": "remove", "exerciseName": "Exercise Name"}
   - For update: {"template": "push", "action": "update", "exerciseName": "Exercise Name", "updates": {"weight": 25}}
-- **Replace full template**: [SET_TEMPLATE: {"template": "push_b", "exercises": [{"name": "Bench Press", "sets": 4, "reps": 8, "weight": 80}, ...]}]
+- **Replace full template**: [SET_TEMPLATE: {"template": "push_b", "exercises": [{"name": "Bench Press", "sets": 4, "reps": 8, "weight": 80, "group": "push"}, ...]}]
   Replaces all exercises for the named template. Use any key — built-in (push/pull/legs/core/bike) or a new custom one (push_b, pull_a, etc.). NOT for scheduling days. To add an A/B variant: create a new template key (push_b), then update the cycle position to use that type.
+
+### Exercise names
+Records and "last time" figures are kept by exact exercise name, so whenever you write an exercise in LOG_WORKOUT, UPDATE_TEMPLATE or SET_TEMPLATE:
+- If it is the same exercise as one in this list, copy that name exactly. Use a new name only for an exercise that isn't listed.
+- Always add "group": "push", "pull", "legs", "core" or "cardio", by the main muscles worked, not by the day it falls on.
+${context.exerciseNames?.length ? `In use: ${context.exerciseNames.join('; ')}` : 'None in use yet.'}
 
 ### Scheduling
 The schedule is driven by the user's TRAINING CYCLE (above). The app auto-fills every calendar date from it, so you almost never set individual dates.
@@ -633,6 +642,7 @@ export function buildContextFromState(profile, nutritionLogs, workoutLogs, worko
     performance,
     currentWeight,
     measurementHistory,
+    exerciseNames: knownExercises(workoutLogs, templates).slice(0, MAX_EXERCISE_NAMES),
   };
 }
 

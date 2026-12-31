@@ -121,6 +121,7 @@ export function prepareExercise(ex, last) {
   return {
     name: ex.name,
     notes: ex.notes || '',
+    group: ex.group,
     skipped: false,
     planned: { sets: ex.sets, reps: ex.reps, weight: plannedWeight },
     prev: last ? { reps: typeof last.reps?.[0] === 'number' ? last.reps[0] : reps, weight: lastWeight } : null,

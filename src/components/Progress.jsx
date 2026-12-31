@@ -8,9 +8,11 @@ import { useWorkoutLogs, useWorkoutSchedule } from '../hooks/useWorkoutLogs';
 import { useNutritionLogs } from '../hooks/useNutritionLogs';
 import { useMeasurementHistory } from '../hooks/useMeasurementHistory';
 import { useLocalStorage } from '../hooks/useLocalStorage';
+import { useExerciseGroups } from '../hooks/useExerciseGroups';
 import { useGarmin } from '../hooks/useGarmin';
 import { plannedType } from '../utils/activities';
 import { hasCycleTemplate } from '../utils/schedule';
+import { showToast } from '../utils/toast';
 import { METRICS } from '../utils/metrics';
 import {
   getGoalConfig,
@@ -125,7 +127,17 @@ export default function Progress({ onNavigate }) {
     weeks: calcWeeklyVolumes(workoutLogs, 8),
   }), [workoutLogs, now]);
 
-  const exercisePRs = useMemo(() => getExercisePRs(workoutLogs, EXERCISE_LIBRARY, (log) => plannedType(log, profile, schedule)), [workoutLogs, profile, schedule]);
+  const { chosen, move } = useExerciseGroups();
+  const exercisePRs = useMemo(
+    () => getExercisePRs(workoutLogs, EXERCISE_LIBRARY, { chosen, sessionTypeOf: (log) => plannedType(log, profile, schedule) }),
+    [workoutLogs, chosen, profile, schedule],
+  );
+  // An Undo goes back to an earlier choice, or to sorting by itself if there was none
+  const moveRecord = (name, group, label) => {
+    const before = chosen[name];
+    move(name, group);
+    showToast(`${name} moved to ${label}`, { onUndo: () => move(name, before) });
+  };
   const rule = calorieRule(intent, calorieTarget);
 
   const jumps = [
@@ -202,9 +214,9 @@ export default function Progress({ onNavigate }) {
       <section ref={records} className="scroll-mt-3 mt-9">
         <SectionHeader title="Records" question="How strong am I?" expanded={expanded.records} onToggle={toggle('records')}>
           <p>The big figure is the heaviest set you've logged. “Est. 1-rep max” is worked out from that set's weight and reps (Epley formula). It's left out when the record was a single rep, because that already is your max.</p>
-          <p>Exercises are grouped by name. If the name doesn't say, the kind of workout you did it in decides.</p>
+          <p>Exercises are grouped by name. If the name doesn't say, the kind of workout you did it in decides. Tap a record to move it to another group.</p>
         </SectionHeader>
-        {expanded.records && <Records records={exercisePRs} />}
+        {expanded.records && <Records records={exercisePRs} onMove={moveRecord} />}
       </section>
     </div>
   );

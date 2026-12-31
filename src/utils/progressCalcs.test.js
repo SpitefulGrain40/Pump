@@ -309,10 +309,19 @@ describe('monthlyConsistencyChange with rest days', () => {
 
 describe('getExercisePRs groups', () => {
   const done = (name, sessionType) => ({ date: '2026-12-01', completedAt: '2026-12-01T13:00:00Z', sessionType, exercises: [{ name, actual: { sets: [true], reps: [8], weight: [20] } }] });
-  const groups = (logs) => Object.fromEntries(Object.entries(getExercisePRs(logs, [{ name: 'Bench Press', category: 'push' }], (log) => log.sessionType)).map(([name, pr]) => [name, pr.category]));
+  const groups = (logs, chosen) => Object.fromEntries(Object.entries(getExercisePRs(logs, [{ name: 'Bench Press', category: 'push' }], { sessionTypeOf: (log) => log.sessionType, chosen })).map(([name, pr]) => [name, pr.category]));
 
   it('uses the list, then the name, then the usual session', () => {
     expect(groups([done('Bench Press', 'pull'), done('DB Row', 'push'), done('Thruster', 'legs_b'), done('Thruster', 'legs'), done('Thruster', 'push'), done('Mystery', 'bike')]))
       .toEqual({ 'Bench Press': 'push', 'DB Row': 'pull', Thruster: 'legs', Mystery: 'other' });
+  });
+
+  it("uses Coach's group when the name doesn't say, and ignores one it made up", () => {
+    const from = (name, group) => ({ ...done(name, 'push'), exercises: [{ ...done(name).exercises[0], group }] });
+    expect(groups([from('Get-Up', 'core'), from('DB Row', 'legs'), from('Thruster', 'full body')])).toEqual({ 'Get-Up': 'core', 'DB Row': 'pull', Thruster: 'push' });
+  });
+
+  it("lets the user's choice win over everything", () => {
+    expect(groups([done('Bench Press', 'push'), done('DB Row', 'pull')], { 'Bench Press': 'other', 'DB Row': 'legs' })).toEqual({ 'Bench Press': 'other', 'DB Row': 'legs' });
   });
 });

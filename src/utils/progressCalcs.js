@@ -1,4 +1,4 @@
-import { groupFromName, groupFromSession } from './exerciseGroups';
+import { groupFromCoach, groupFromName, groupFromSession } from './exerciseGroups';
 import { calculateBodyFatNavy, calculateLeanMass } from './calculations';
 import { resolveDaySchedule } from './schedule';
 import { differenceInCalendarDays, format, startOfWeek, subDays, subWeeks, parseISO } from 'date-fns';
@@ -192,14 +192,16 @@ export function estimateOneRepMax(weight, reps) {
 
 // ── Exercise PRs with 1RM ──────────────────────────────────────────────────
 
-// Grouped by the built-in list, then the exercise's name, then the kind of session it
-// was most often logged in. sessionTypeOf(log) gives that session's type, if known.
-export function getExercisePRs(workoutLogs, exerciseLibrary, sessionTypeOf = () => null) {
+// Grouped by the user's own choice, then the built-in list, the exercise's name, the
+// group Coach gave it, and last the kind of session it was most often logged in.
+// chosen: { [name]: group }. sessionTypeOf(log) gives a log's session type, if known.
+export function getExercisePRs(workoutLogs, exerciseLibrary, { chosen = {}, sessionTypeOf = () => null } = {}) {
   const categoryMap = {};
   (exerciseLibrary || []).forEach((ex) => {
     categoryMap[ex.name] = ex.category;
   });
 
+  const fromCoach = {};
   const loggedIn = {};
   const usualSession = (name) => Object.entries(loggedIn[name] ?? {}).sort((a, b) => b[1] - a[1])[0]?.[0];
 
@@ -210,6 +212,7 @@ export function getExercisePRs(workoutLogs, exerciseLibrary, sessionTypeOf = () 
     .forEach((log) => {
       const session = groupFromSession(sessionTypeOf(log));
       (log.exercises || []).forEach((ex) => {
+        if (groupFromCoach(ex.group)) fromCoach[ex.name] = ex.group;
         if (session) {
           loggedIn[ex.name] ??= {};
           loggedIn[ex.name][session] = (loggedIn[ex.name][session] ?? 0) + 1;
@@ -236,7 +239,7 @@ export function getExercisePRs(workoutLogs, exerciseLibrary, sessionTypeOf = () 
       reps,
       date,
       estimatedOneRM: estimateOneRepMax(weight, reps),
-      category: categoryMap[name] ?? groupFromName(name) ?? usualSession(name) ?? 'other',
+      category: chosen[name] ?? categoryMap[name] ?? groupFromName(name) ?? fromCoach[name] ?? usualSession(name) ?? 'other',
     };
   });
   return result;

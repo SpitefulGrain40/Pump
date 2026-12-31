@@ -21,3 +21,33 @@ export function groupFromSession(type) {
   const base = String(type ?? '').toLowerCase().split('_')[0];
   return SESSION_GROUPS.has(base) ? base : null;
 }
+
+export const GROUPS = [['push', 'Push'], ['pull', 'Pull'], ['legs', 'Legs'], ['core', 'Core'], ['cardio', 'Cardio'], ['other', 'Other']];
+
+// The group Coach gave an exercise. Anything it made up is ignored.
+export const groupFromCoach = (group) => (GROUPS.some(([id]) => id === group && id !== 'other') ? group : null);
+
+const SHORT = { dumbbell: 'db', barbell: 'bb', kettlebell: 'kb' };
+
+// "Dumbbell Bench-Press" and "DB bench press" come out the same
+const nameKey = (name) => String(name).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim().split(' ')
+  .map((word) => word.replace(/sses$/, 'ss').replace(/([^s]{2})s$/, '$1'))
+  .map((word) => SHORT[word] ?? word)
+  .join('');
+
+// Every exercise name in use, newest log first, then the saved workouts.
+export function knownExercises(workoutLogs, templates) {
+  const newestFirst = [...workoutLogs].sort((a, b) => String(b.date).localeCompare(String(a.date)));
+  const lists = [...newestFirst, ...Object.values(templates ?? {})].map((source) => source?.exercises ?? []);
+  return [...new Set(lists.flat().map((ex) => ex?.name).filter(Boolean))];
+}
+
+// Exercises from Coach, using the name already in use where only the spelling
+// differs, so their history and records stay together.
+export function withKnownNames(exercises, known) {
+  const byKey = new Map();
+  known.forEach((name) => {
+    if (!byKey.has(nameKey(name))) byKey.set(nameKey(name), name);
+  });
+  return exercises.map((ex) => (ex?.name && !known.includes(ex.name) ? { ...ex, name: byKey.get(nameKey(ex.name)) ?? ex.name } : ex));
+}
