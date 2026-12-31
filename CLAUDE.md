@@ -428,6 +428,8 @@ The service worker uses a stamped cache name (`pump-YYYYMMDD-HHMMSS`, date **and
 - **Progress:** Garmin and Records start folded. Training lists watch sessions with their matching log, and logs on their own when there is no watch session (`listSessions` in `utils/garminSessions.js`).
 - **Records groups** (`utils/exerciseGroups.js`), first match wins: the user's choice (`pump-exercise-groups`), built-in list, words in the name, Coach's `group`, usual session. Coach is told to reuse exercise names in use, and `withKnownNames` fixes spelling differences. A custom Coach prompt replaces those instructions.
 - **AI replies** stay text: bold goes through `ui/BoldText.jsx`, never HTML.
+- **Old profiles** are converted once at startup (`upgradeSavedProfile` in `useUserProfile.js`, called from `main.jsx`). Never move this into the hook: every component converting its own copy overwrote the others endlessly and wiped the weekly plan.
+- **Backup files** are now named `satis-backup-DATE.json`; older `pump-backup-*` files still restore.
 - **Going back:** the last Pump release is `c22082a`. It reads Satis data without loss (rehearsed 2026-12-31).
 
 ## Earlier state (2026-12-29)
