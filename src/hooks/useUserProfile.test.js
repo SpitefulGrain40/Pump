@@ -19,6 +19,19 @@ describe('upgradeProfile', () => {
     expect(next.goal).toMatchObject({ intent: 'cut', targets: { weight: { value: 80 } } });
   });
 
+  it('reads the plan with the labels it was saved under', () => {
+    const { A, B } = legacy.weekTemplates;
+    const next = upgradeProfile({ ...legacy, schedulePattern: { weekAStart: '2026-12-14', labels: ['On', 'Off'] }, weekTemplates: { On: A, Off: B } });
+    expect(next.cycleTemplate).toEqual(plan);
+  });
+
+  it('keeps a plan it cannot convert', () => {
+    const next = upgradeProfile({ ...legacy, schedulePattern: { type: 'custom', cycleLength: 8, labels: ['On', 'Off'] } });
+    expect(next.cycleTemplate).toEqual({});
+    expect(next.weekTemplates).toEqual(legacy.weekTemplates);
+    expect(upgradeProfile(next)).toBe(next);
+  });
+
   it('leaves an up-to-date profile alone', () => {
     const next = upgradeProfile(legacy);
     expect(upgradeProfile(next)).toBe(next);

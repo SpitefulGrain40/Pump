@@ -27,6 +27,15 @@ function weekTemplatesToCycle(profile) {
 // object when there is nothing to do.
 export function upgradeProfile(profile) {
   let next = profile;
+  // The plan goes first: it is read using the pattern's own labels
+  if (!next.cycleTemplate) {
+    const { weekTemplates, ...rest } = next;
+    const cycleTemplate = weekTemplates ? weekTemplatesToCycle(next) : {};
+    // Keep a plan that couldn't be converted, rather than delete it
+    const unread = !Object.keys(cycleTemplate).length &&
+      Object.values(weekTemplates || {}).some(w => w && Object.keys(w).length > 0);
+    next = { ...rest, ...(unread && { weekTemplates }), cycleTemplate };
+  }
   const sp = next.schedulePattern;
   if (sp && sp.weekAStart && !sp.type) {
     next = {
@@ -39,10 +48,6 @@ export function upgradeProfile(profile) {
         description: '',
       },
     };
-  }
-  if (!next.cycleTemplate) {
-    const { weekTemplates, ...rest } = next;
-    next = { ...rest, cycleTemplate: weekTemplates ? weekTemplatesToCycle(next) : {} };
   }
   if (!next.goal) next = { ...next, goal: migrateGoal(next) };
   return next;
