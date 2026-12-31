@@ -1,4 +1,4 @@
-// Pure helpers for showing Garmin sessions alongside Pump's workout logs.
+// Pure helpers for showing Garmin sessions alongside Satis's workout logs.
 import { format, parseISO, subDays } from 'date-fns';
 
 const LABELS = {
@@ -18,7 +18,7 @@ export function typeLabel(type) {
 const startMs = (a) => new Date(a.start.replace(' ', 'T')).getTime();
 const endMs = (a) => startMs(a) + a.durationSec * 1000;
 
-// Each finished Pump log is shown under at most one strength session on its date.
+// Each finished Satis log is shown under at most one strength session on its date.
 // Closest pairs are matched one-to-one first, so two late finishes can't both
 // land on the later session. A log left over joins a session only if it was
 // finished while that session was still being recorded.

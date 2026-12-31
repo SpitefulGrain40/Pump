@@ -1,4 +1,4 @@
-// Pure maths for calories burned (Garmin) against calories eaten (Pump's log).
+// Pure maths for calories burned (Garmin) against calories eaten (Satis's log).
 import { format, parseISO, subDays } from 'date-fns';
 
 export const DEFAULT_DEFICIT = { cut: 500, recomp: 250, maintain: 0, bulk: -300 };

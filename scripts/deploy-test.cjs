@@ -101,7 +101,7 @@ try {
   if (!hasChanges) {
     console.log('✓ No changes to deploy — test is already up to date.');
   } else {
-    run(`git -c user.email=deploy@pump.local -c user.name="Pump Deploy" commit -m "Deploy to /test ${buildTime}"`, { cwd: worktreeDir });
+    run(`git -c user.email=deploy@satis.local -c user.name="Satis Deploy" commit -m "Deploy to /test ${buildTime}"`, { cwd: worktreeDir });
     // Push the deploy-test-staging branch back to master
     run('git push origin HEAD:master', { cwd: worktreeDir });
   }
@@ -114,5 +114,5 @@ console.log('');
 console.log('✓ Test deploy complete.');
 console.log('  https://spitefulgrain40.github.io/Pump/test/');
 console.log('  (GitHub Pages may take 30-60 seconds to refresh)');
-console.log('  Hard-refresh / clear Pump cache on your phone if you still see old content');
-console.log('  (Settings → Apps → Pump → Clear cache, or in Chrome: site settings → clear data)');
+console.log('  Hard-refresh / clear Satis cache on your phone if you still see old content');
+console.log('  (Settings → Apps → Satis → Clear cache, or in Chrome: site settings → clear data)');

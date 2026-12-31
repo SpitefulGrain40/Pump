@@ -4,14 +4,14 @@
 
 ## Intent
 See real calorie burn against food eaten, the deficit target against the actual
-deficit, and Garmin workout data beside Pump's sets. Data refreshes when the app
+deficit, and Garmin workout data beside Satis's sets. Data refreshes when the app
 opens. Works for Mike and Mike's brother (each with their own Garmin key);
 friends without Garmin see no change.
 
 ## Goals
 - Today: burned so far, likely burn by midnight, eaten, left to eat.
 - Last 7 finished days: burned, eaten, deficit per day and average, against target.
-- Sessions from Garmin (time, duration, kcal, average/max HR) with Pump sets alongside.
+- Sessions from Garmin (time, duration, kcal, average/max HR) with Satis sets alongside.
 - Sessions and time by type for the last 7 days.
 - Optional: Coach can read Garmin data (off by default).
 
@@ -36,7 +36,7 @@ friends without Garmin see no change.
 - `GET /activitylist-service/activities/search/activities?start&limit&startDate&endDate`
   → array of `{ activityId, activityName, startTimeLocal "YYYY-MM-DD HH:mm:ss",
   activityType.typeKey, duration (s), calories, averageHR, maxHR }`
-- Watch strength sessions carry no sets (category UNKNOWN, 0 reps): sets come from Pump.
+- Watch strength sessions carry no sets (category UNKNOWN, 0 reps): sets come from Satis.
 - 36/36 requests from a Cloudflare Worker reached Garmin.
 
 ## Design
@@ -75,20 +75,20 @@ observability off. Name, photo URLs and other profile fields are dropped.
 ### Screens
 - **Home:** "Today's energy" card, only when a key is set.
 - **Progress:** "Energy" (7 days, tap a row to exclude) and "Training (Garmin)"
-  (last 14 days of sessions; Pump sets under matching strength sessions; 7-day totals).
+  (last 14 days of sessions; Satis sets under matching strength sessions; 7-day totals).
 - **Settings:** Garmin section: key, refresh/status, deficit target, "Let Coach see
   Garmin data", remove key.
 - **Coach:** `get_garmin_summary` tool, offered only when sharing is on (Anthropic
   provider, like the other tools).
 
-### Matching a Pump log to a Garmin session
+### Matching a Satis log to a Garmin session
 Same local date and a strength-type session; if several, the one whose time window
 (start to end + 3h) contains the log's `completedAt`. Each log is shown once.
 
 ## Decisions made by the builder (check these)
 - "This week" is the last 7 finished days, not Monday–Sunday.
 - Deficit target defaults above.
-- Garmin's own nutrition log is ignored; "eaten" is Pump's food log.
+- Garmin's own nutrition log is ignored; "eaten" is Satis's food log.
 
 ## Constraints
 - Garmin Personal API: personal, non-commercial use. Keys expire (30 days–1 year).

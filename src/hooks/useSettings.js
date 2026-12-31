@@ -103,7 +103,7 @@ export function useBackup() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `pump-backup-${new Date().toISOString().split('T')[0]}.json`;
+    a.download = `satis-backup-${new Date().toISOString().split('T')[0]}.json`;
     a.click();
     URL.revokeObjectURL(url);
 

@@ -4,7 +4,7 @@
 
 ## Project Overview & Purpose
 
-Pump is a personal, privacy-first PWA for holistic health tracking and AI coaching. It covers three pillars:
+Satis is a personal, privacy-first PWA for holistic health tracking and AI coaching. It covers three pillars:
 
 1. **Physical training** — workout scheduling, logging, PR tracking, and progressive overload guidance
 2. **Nutrition** — "best guess" food logging (not calorie-counting perfectionism), daily macro tracking, AI meal analysis via photo
@@ -104,7 +104,7 @@ src/
     └── barcodeScan.js         # BarcodeDetector (native) + zxing fallback, image → barcode digits
 
 scripts/
-├── pump-cli-proxy.cjs         # Local dev proxy: routes Coach through claude CLI
+├── satis-cli-proxy.cjs         # Local dev proxy: routes Coach through claude CLI
 ├── deploy.cjs                 # Stamps sw.js with build date, copies dist → docs/
 ├── deploy-test.cjs            # Worktree-based deploy to docs/test/ for staging
 └── build-cofid.cjs            # Converts the CoFID Excel workbook (git-ignored source) to src/data/cofid.json
@@ -220,10 +220,10 @@ public/
 
 ## Garmin
 
-- Data: `services/garmin.js` (fetch, cache, back-off), `hooks/useGarmin.js` (auto-refresh on open and return, mounted once in App), `utils/energy.js` (burned vs eaten rules), `utils/garminSessions.js` (matching Pump logs to watch sessions), `components/garmin/` (Home card, Food tile, Progress views, Settings).
+- Data: `services/garmin.js` (fetch, cache, back-off), `hooks/useGarmin.js` (auto-refresh on open and return, mounted once in App), `utils/energy.js` (burned vs eaten rules), `utils/garminSessions.js` (matching Satis logs to watch sessions), `components/garmin/` (Home card, Food tile, Progress views, Settings).
 - Keys `pump-garmin-settings` (API key, share-with-Coach) and `pump-garmin-cache` are **deliberately left out of backups**. `pump-energy-overrides` (days switched in/out of the weekly deficit) is backed up.
 - A day counts towards the deficit only if fully synced and at least half the calorie target was logged (or switched on by hand). The food target does **not** move with training: a TDEE-based target already includes it.
-- Watch strength sessions carry no sets, so sets come from Pump's logs.
+- Watch strength sessions carry no sets, so sets come from Satis's logs.
 - Coach gets `get_garmin_summary` only when "Let Coach see Garmin data" is on (off by default; Anthropic provider only).
 - Designs: `specs/2026-12-29-garmin-energy-and-workouts-design.md`.
 
@@ -383,7 +383,7 @@ node scripts/deploy.cjs              # Stamp sw.js + copy dist → docs/ (produc
 npm run preview                      # Preview dist/ on localhost:4173
 
 # Token-free local testing via CLI proxy
-node scripts/pump-cli-proxy.cjs &    # Start proxy on localhost:3141
+node scripts/satis-cli-proxy.cjs &    # Start proxy on localhost:3141
 # Then set provider to "CLI (local)" in Settings
 ```
 
@@ -391,8 +391,8 @@ node scripts/pump-cli-proxy.cjs &    # Start proxy on localhost:3141
 `npm run preview` serves from `dist/` which contains `index.src.html` not `index.html`. After `npm run build`, manually copy: `cp dist/index.src.html dist/index.html`. The deploy script handles this for production automatically.
 
 ### CLI Proxy Custom Commands
-- `/pump-dev` — starts proxy + dev server
-- `/pump-test` — builds + starts proxy + preview server on port 4173
+- `/satis-dev` — starts proxy + dev server
+- `/satis-test` — builds + starts proxy + preview server on port 4173
 
 ---
 
@@ -418,7 +418,7 @@ The service worker uses a stamped cache name (`pump-YYYYMMDD-HHMMSS`, date **and
 
 `npm run deploy:satis` builds and deploys to https://satis-test.spitefulgrain40.workers.dev (a separate web origin, so it never touches live data; fill it by restoring a backup). Prefer it to `deploy:test`, whose `/Pump/test/` shares localStorage with the live app. Ask before any Cloudflare deploy.
 
-## Current State (as of 2026-12-31): Satis
+## Current State (as of 2026-12-31)
 
 - **Re-skin** of every screen. New saved data must go into backup, restore and clear-all in the same change (`useSettings.js`).
 - **Setup:** targets follow the chosen goal and pace (`calculateGoalTargets`, never below 1,200 kcal), answers are kept as you go (`pump-setup-draft`, never the API key), then Coach opens with one question (`utils/setupChat.js`, `pump-setup-chat`).
@@ -508,7 +508,7 @@ The day boundary marker is injected based on message timestamps. If old messages
 Coach wrote verbose notes. Check browser console for JSON parse errors. Notes must be under 10 words.
 
 ### CLI proxy acting as Claude Code assistant
-Proxy runs with `cwd: os.tmpdir()` to prevent CLAUDE.md auto-discovery — it cannot use `--bare` because that disables OAuth/keychain auth. If Coach responses bleed in Pump-specific context, ensure you're running the latest `scripts/pump-cli-proxy.cjs` and restart the proxy.
+Proxy runs with `cwd: os.tmpdir()` to prevent CLAUDE.md auto-discovery — it cannot use `--bare` because that disables OAuth/keychain auth. If Coach responses bleed in Satis-specific context, ensure you're running the latest `scripts/satis-cli-proxy.cjs` and restart the proxy.
 
 ### Android not getting updates
 Hard-refresh Chrome (Settings → Privacy → Clear browsing data → Cached images). The service worker cache name changes on each deploy, which should auto-update on next load.

@@ -25,7 +25,7 @@ The AI only runs when a food is genuinely *not* in a database or your library �
 
 **Photos feed the top tiers, not tier 4.** A photo is treated as an *identification* input: Claude reads the barcode digits / brand / product name (or names the foods on a plate), then the app cross-references the database for **verified** macros. Claude's own transcribed numbers are used only as a tagged fallback when nothing matches. So the wild-label-numbers bug is fixed twice over — Claude never does the portion arithmetic, and when the product is in the DB it doesn't supply the numbers at all.
 
-**Why not MCP:** MCP is a protocol for brokering an agent to external tools. Pump is a zero-backend browser PWA; hosting or bundling an MCP server contradicts that principle, only works on the Anthropic provider, and bills tokens to broker what is fundamentally a REST/lookup call. The accuracy comes from the *data source*, which we integrate directly. (Coach still gets a nutrition tool — see §6 — via the existing client-side tool-use mechanism, not MCP.)
+**Why not MCP:** MCP is a protocol for brokering an agent to external tools. Satis is a zero-backend browser PWA; hosting or bundling an MCP server contradicts that principle, only works on the Anthropic provider, and bills tokens to broker what is fundamentally a REST/lookup call. The accuracy comes from the *data source*, which we integrate directly. (Coach still gets a nutrition tool — see §6 — via the existing client-side tool-use mechanism, not MCP.)
 
 **Units:** per-100g / per-serving / per-item base units only. No unit-conversion system (g↔oz) in v1.
 

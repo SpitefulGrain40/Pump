@@ -1,6 +1,6 @@
 {
-  "name": "Pump - AI Fitness Coach",
-  "short_name": "Pump",
+  "name": "Satis - AI Fitness Coach",
+  "short_name": "Satis",
   "description": "AI-Powered Fitness Coach - Track workouts, nutrition, and weight loss progress",
   "start_url": "./index.html",
   "display": "standalone",

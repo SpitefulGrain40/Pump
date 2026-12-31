@@ -38,6 +38,7 @@ scripts/cofid-source.xlsx
 # Satis handover material and app backups (public repo: never commit)
 satis-handover/
 pump-backup*.json
+satis-backup*.json
 
 # Wrangler local working files
 .wrangler/

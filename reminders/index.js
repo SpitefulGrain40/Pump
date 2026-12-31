@@ -1,4 +1,4 @@
-// Pump food reminders: one Durable Object per device with an alarm for the next
+// Satis food reminders: one Durable Object per device with an alarm for the next
 // reminder. Stores only the push address, times, time zone and when a meal was
 // last logged. Pushes carry no content: the app's service worker words them.
 

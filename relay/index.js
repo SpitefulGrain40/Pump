@@ -1,4 +1,4 @@
-// Stateless relay between Pump and Garmin's Personal API (which refuses browser
+// Stateless relay between Satis and Garmin's Personal API (which refuses browser
 // calls). The caller's own key is passed through; nothing is stored or logged.
 
 const GARMIN = 'https://personal.connectapi.garmin.com';

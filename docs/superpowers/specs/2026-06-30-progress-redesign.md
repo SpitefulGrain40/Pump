@@ -205,7 +205,7 @@ All data computed client-side from localStorage — no AI calls required.
 
 ## Satis design system
 
-This redesign is built directly in Pump (JSX/Tailwind). Pump does not yet consume `satis-ui` as a package. The following new components would be good candidates for future extraction into `satis-ui` once the integration path is established:
+This redesign is built directly in Satis (JSX/Tailwind). Satis does not yet consume `satis-ui` as a package. The following new components would be good candidates for future extraction into `satis-ui` once the integration path is established:
 
 - **Score ring** — SVG ring with centre label, colour, and fraction/percent value
 - **Expandable metric row** — tap-to-expand row with dot, label, value, change badge, and chevron

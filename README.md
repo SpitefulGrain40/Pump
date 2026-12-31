@@ -1,4 +1,4 @@
-# Pump - AI-Powered Fitness Coach
+# Satis - AI-Powered Fitness Coach
 
 A minimalist PWA for tracking strength training and weight loss with AI coaching via Claude.
 

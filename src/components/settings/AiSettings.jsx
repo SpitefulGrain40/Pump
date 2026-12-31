@@ -66,7 +66,7 @@ export default function AiSettings() {
         <div className="p-3 rounded-xl bg-surface border border-border text-xs text-text-muted space-y-1.5">
           <p className="font-semibold text-warning">For development on this computer. Uses no API tokens.</p>
           <p>Start this before using Coach:</p>
-          <code className="block text-text">node scripts/pump-cli-proxy.cjs</code>
+          <code className="block text-text">node scripts/satis-cli-proxy.cjs</code>
         </div>
       )}
 

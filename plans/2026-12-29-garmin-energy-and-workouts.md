@@ -2,7 +2,7 @@
 
 > REQUIRED SUB-SKILL: superpowers:executing-plans (native), then one Opus review.
 
-**Goal:** Show real calorie burn, weekly deficit and Garmin sessions in Pump.
+**Goal:** Show real calorie burn, weekly deficit and Garmin sessions in Satis.
 **Architecture:** A stateless Cloudflare Worker forwards one user's Garmin key and
 returns slimmed data; the app caches it in localStorage; pure functions do the maths.
 **Tech:** React 19, Vite, Vitest, Cloudflare Workers.
@@ -18,7 +18,7 @@ returns slimmed data; the app caches it in localStorage; pure functions do the m
 1. A day that synced only partly must not count as finished (would show a false deficit).
 2. A day with no food logged must not count (would show a huge deficit).
 3. Failed refresh / expired key keeps old data and says why.
-4. Two sessions on one day match the right Pump log, never both.
+4. Two sessions on one day match the right Satis log, never both.
 5. Date handling: local dates, not UTC (`toISOString` is wrong near midnight).
 
 ## Task 1: Relay (`relay/index.js`, `relay/wrangler.toml`, `src/utils/relay.test.js`)

@@ -1466,7 +1466,7 @@ Expected: clean build.
 
 - [ ] **Step 7: End-to-end manual verification (preview)**
 
-Build + preview (`npm run build && node scripts/deploy.cjs && npm run preview`, or `/pump-test`). Verify, per the spec's acceptance:
+Build + preview (`npm run build && node scripts/deploy.cjs && npm run preview`, or `/satis-test`). Verify, per the spec's acceptance:
 1. Type `320g roast beef` (with a CoFID hit) → picks it, macros scale ×3.2, all four populate.
 2. Save a food, then type its name → appears in suggestions with a star, picks with your saved macros.
 3. Save a whole meal → typing its name inserts all items.

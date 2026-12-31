@@ -1,4 +1,4 @@
-# Pump User Guide
+# Satis User Guide
 
 ## Getting Started
 
@@ -14,7 +14,7 @@
 ### Daily Workflow
 
 **Morning:**
-1. Open Pump → Dashboard shows today's overview
+1. Open Satis → Dashboard shows today's overview
 2. Tap the weight button to log your morning weigh-in
 
 **Meals:**
@@ -80,9 +80,9 @@ Your personal AI fitness coach that:
 ## Tips
 
 ### Logging Food
-- **Type with a quantity**: "320g roast beef" or "2 eggs" — Pump parses the amount, looks the food up, and fills in the macros for you. No guessing.
+- **Type with a quantity**: "320g roast beef" or "2 eggs" — Satis parses the amount, looks the food up, and fills in the macros for you. No guessing.
 - **Scan a barcode**: Tap the barcode icon and snap the barcode on any packaged product. Verified nutrition comes straight from Open Food Facts.
-- **Photo method**: Take a pic of a plate or a nutrition label. Pump identifies the food and cross-references the database for accurate numbers; it only estimates when the food isn't found.
+- **Photo method**: Take a pic of a plate or a nutrition label. Satis identifies the food and cross-references the database for accurate numbers; it only estimates when the food isn't found.
 - **Save your regulars**: Tap the bookmark on any item to save it to *my foods*, or "Save meal" to store a whole meal. Next time, just start typing and pick it from the suggestions.
 - **Four macros**: calories, protein, carbs and fat are all captured and shown.
 - **Round numbers are fine**: This is about trends, not precision.
@@ -114,8 +114,8 @@ Your personal AI fitness coach that:
 ## Transferring to Android
 
 ### From PC to Phone
-1. In Pump, go to Settings → Data → **Export Backup**
-2. This downloads `pump-backup-{date}.json`
+1. In Satis, go to Settings → Data → **Export Backup**
+2. This downloads `satis-backup-{date}.json`
 3. Upload this file to Google Drive
 
 4. Build the app:

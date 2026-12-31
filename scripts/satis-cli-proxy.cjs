@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 /**
- * Local dev proxy — routes Pump Coach requests through the Claude CLI.
+ * Local dev proxy — routes Satis Coach requests through the Claude CLI.
  * Uses your existing `claude` CLI session (no API key consumption).
  *
- * Usage: node scripts/pump-cli-proxy.js
- * Then set provider to "CLI (local)" in Pump Settings.
+ * Usage: node scripts/satis-cli-proxy.js
+ * Then set provider to "CLI (local)" in Satis Settings.
  */
 
 const http = require('http');
@@ -36,7 +36,7 @@ function resolveClaudePath() {
 
 const CLAUDE_PATH = resolveClaudePath();
 // Isolate claude.exe from any CLAUDE.md or .claude/ in the proxy's cwd so it
-// doesn't auto-discover and inject Pump's own dev-time instructions into
+// doesn't auto-discover and inject Satis's own dev-time instructions into
 // Coach responses. We can't use --bare (which would prevent CLAUDE.md
 // discovery) because --bare also disables OAuth/keychain auth — and the
 // whole point of CLI provider is to use the user's OAuth subscription
@@ -139,7 +139,7 @@ const server = http.createServer((req, res) => {
 });
 
 server.listen(PORT, '127.0.0.1', () => {
-  console.log(`Pump CLI proxy listening on http://localhost:${PORT}`);
+  console.log(`Satis CLI proxy listening on http://localhost:${PORT}`);
   console.log(`Using claude at: ${CLAUDE_PATH}`);
-  console.log('Set provider to "CLI (local)" in Pump Settings to use this.');
+  console.log('Set provider to "CLI (local)" in Satis Settings to use this.');
 });

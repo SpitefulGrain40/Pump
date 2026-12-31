@@ -62,7 +62,7 @@ ctx.fillText('P', PAD + 30, 102);
 ctx.textAlign = 'left';
 ctx.fillStyle = '#f5f5f5';
 ctx.font = 'bold 42px Arial';
-ctx.fillText('Pump', PAD + 80, 102);
+ctx.fillText('Satis', PAD + 80, 102);
 
 // --- kicker ---
 ctx.fillStyle = GREEN;
@@ -147,6 +147,6 @@ ctx.fill();
 ctx.fillStyle = GREEN;
 ctx.fillText(pillText, W - PAD - pw + 18, H - 60);
 
-const out = path.join('C:\\Users\\mikes', 'pump-release-notes.png');
+const out = path.join('C:\\Users\\mikes', 'satis-release-notes.png');
 fs.writeFileSync(out, canvas.toBuffer('image/png'));
 console.log('Wrote ' + out);
