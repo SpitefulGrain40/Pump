@@ -3,6 +3,9 @@ import { XIcon } from '@phosphor-icons/react';
 
 const FOCUSABLE = 'a[href],button:not(:disabled),input:not(:disabled),select:not(:disabled),textarea:not(:disabled),[tabindex="0"]';
 
+// Hidden controls, such as a file picker behind a button, can't take focus
+const focusableIn = (panel) => [...panel.querySelectorAll(FOCUSABLE)].filter((el) => getComputedStyle(el).display !== 'none');
+
 export default function BottomSheet({ open = true, title, label, onClose, footer, autoFocus = true, closeOnOutsideTap = true, children, className }) {
   const panel = useRef(null);
   const titleId = useId();
@@ -14,6 +17,22 @@ export default function BottomSheet({ open = true, title, label, onClose, footer
     return () => before?.focus?.({ preventScroll: true });
   }, [open, autoFocus]);
 
+  // A focused control that is switched off drops focus to the page. Bring it back.
+  useEffect(() => {
+    if (!open) return;
+    const onLostKey = (event) => {
+      if (document.activeElement !== document.body || !panel.current) return;
+      if (event.key === 'Tab') {
+        event.preventDefault();
+        (focusableIn(panel.current)[0] ?? panel.current).focus();
+      } else if (event.key === 'Escape') {
+        onClose?.();
+      }
+    };
+    document.addEventListener('keydown', onLostKey);
+    return () => document.removeEventListener('keydown', onLostKey);
+  }, [open, onClose]);
+
   if (!open) return null;
 
   const onKeyDown = (event) => {
@@ -22,7 +41,7 @@ export default function BottomSheet({ open = true, title, label, onClose, footer
       onClose?.();
     } else if (event.key === 'Tab' && panel.current) {
       // Keep Tab inside the sheet
-      const focusable = [...panel.current.querySelectorAll(FOCUSABLE)];
+      const focusable = focusableIn(panel.current);
       const first = focusable[0];
       const last = focusable[focusable.length - 1];
       const current = document.activeElement;

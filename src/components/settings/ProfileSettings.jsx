@@ -94,7 +94,7 @@ export default function ProfileSettings() {
           ))}
         </div>
         {metric.supportsTarget ? (
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-2 max-[350px]:grid-cols-1 gap-3">
             <NumberInput
               key={metric.label}
               label={`Target (${metric.unit})`}

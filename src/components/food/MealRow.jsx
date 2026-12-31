@@ -14,7 +14,7 @@ export default function MealRow({ meal, onDelete }) {
         <span className="block font-serif text-sm">{Math.round(meal.totals?.calories || 0).toLocaleString('en-GB')}</span>
         <span className="block text-[10.5px] text-text-muted">{Math.round(meal.totals?.protein || 0)}g P</span>
       </span>
-      <button type="button" onClick={onDelete} aria-label={`Delete ${name}`} className="w-10 h-10 -mx-2 shrink-0 flex items-center justify-center text-text-muted">
+      <button type="button" onClick={onDelete} aria-label={`Delete ${name}`} className="w-11 h-11 -mx-2.5 shrink-0 flex items-center justify-center text-text-muted">
         <TrashIcon size={16} />
       </button>
     </div>

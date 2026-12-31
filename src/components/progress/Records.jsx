@@ -27,7 +27,7 @@ function Category({ label, items }) {
         </div>
       ))}
       {extra > 0 && (
-        <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="pt-3 pb-1 text-[13px] font-semibold text-accent">
+        <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="min-h-11 text-[13px] font-semibold text-accent">
           {open ? 'Show fewer' : `Show ${extra} more`}
         </button>
       )}

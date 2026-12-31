@@ -38,7 +38,7 @@
 }
 
 .satis-btn--sm {
-  min-height: 34px;
+  min-height: 44px;
   padding: 0 12px;
 }
 
@@ -347,7 +347,6 @@
   padding: 12px 14px;
   color: var(--satis-text-strong);
   font-family: var(--satis-serif);
-  font-size: 15px;
   outline: none;
   transition: border-color .15s;
 }

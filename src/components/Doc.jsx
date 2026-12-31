@@ -271,7 +271,7 @@ ${transcript}`;
               onClick={() => triggerEndSession('manual')}
               disabled={isEndingSession}
               title="End session and save"
-              className="min-h-9 shrink-0 flex items-center gap-1 px-2.5 rounded-full border border-border bg-surface-light text-[11.5px] font-semibold disabled:opacity-50"
+              className="min-h-11 shrink-0 flex items-center gap-1 px-2.5 rounded-full border border-border bg-surface-light text-[11.5px] font-semibold disabled:opacity-50"
             >
               {isEndingSession ? <SpinnerGapIcon size={14} className="animate-spin" /> : <SignOutIcon size={14} />}
               End session

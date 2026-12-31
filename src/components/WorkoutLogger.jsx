@@ -10,7 +10,7 @@ import { useCoversPage } from './ui/usePop';
 import { format } from 'date-fns';
 
 // Set number, last time, reps, weight, tick
-const SET_GRID = 'grid gap-1.5 px-1 grid-cols-[28px_minmax(76px,1fr)_minmax(56px,76px)_minmax(56px,76px)_44px]';
+const SET_GRID = 'grid gap-1.5 px-1 grid-cols-[28px_minmax(64px,1fr)_minmax(56px,76px)_minmax(56px,76px)_44px]';
 
 export default function WorkoutLogger({ workout, onClose, onOpenCoach }) {
   const { logs, logWorkout, completeWorkout, getExerciseHistory } = useWorkoutLogs();

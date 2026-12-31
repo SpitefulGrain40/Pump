@@ -32,7 +32,7 @@ export default function TodayEnergyCard() {
           <PulseIcon size={20} className="text-accent" />
           <span className="text-sm font-medium text-text-strong">Burned today</span>
         </div>
-        <button onClick={refresh} disabled={isLoading} className="w-10 h-10 -m-2 flex items-center justify-center text-text-muted" aria-label="Refresh Garmin data">
+        <button onClick={refresh} disabled={isLoading} className="w-11 h-11 -m-2.5 flex items-center justify-center text-text-muted" aria-label="Refresh Garmin data">
           <ArrowsClockwiseIcon size={16} className={isLoading ? 'animate-spin' : ''} />
         </button>
       </div>

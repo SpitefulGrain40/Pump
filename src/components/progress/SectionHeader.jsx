@@ -20,7 +20,7 @@ export default function SectionHeader({ title, question, children }) {
             aria-label={`About ${title.toLowerCase()}`}
             aria-expanded={open}
             aria-controls={helpId}
-            className="w-10 h-10 flex items-center justify-center text-text-muted"
+            className="w-11 h-11 flex items-center justify-center text-text-muted"
           >
             <InfoIcon size={20} />
           </button>

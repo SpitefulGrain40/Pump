@@ -132,7 +132,7 @@ export default function Progress({ onNavigate }) {
           type="button"
           onClick={() => onNavigate('settings')}
           aria-label="Settings"
-          className="w-10 h-10 shrink-0 rounded-xl bg-surface-light border border-border flex items-center justify-center text-text-muted"
+          className="w-11 h-11 shrink-0 rounded-xl bg-surface-light border border-border flex items-center justify-center text-text-muted"
         >
           <GearIcon size={20} />
         </button>
@@ -140,7 +140,7 @@ export default function Progress({ onNavigate }) {
 
       <div className="satis-chips mb-5">
         {jumps.map(([label, section]) => (
-          <Chip key={label} variant="prompt" className="max-[380px]:px-2.5!" onClick={() => jumpTo(section.current)}>{label}</Chip>
+          <Chip key={label} variant="prompt" className="min-h-11 max-[380px]:px-2.5!" onClick={() => jumpTo(section.current)}>{label}</Chip>
         ))}
       </div>
 

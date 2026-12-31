@@ -19,6 +19,7 @@ import { clearSetupDraft, readSetupDraft, saveSetupDraft } from '../utils/setupD
 import { checkHeight, checkTargetWeight, checkWeight } from '../utils/checks';
 import CheckedInput from './ui/CheckedInput';
 import Chip from './ui/Chip';
+import Input from './ui/Input';
 
 const middle = ({ min, max }) => Math.round((min + max) / 2).toLocaleString('en-GB');
 const span = ({ min, max }) => `${min.toLocaleString('en-GB')}–${max.toLocaleString('en-GB')}`;
@@ -134,6 +135,10 @@ export default function OnboardingWizard({ onComplete, onSkip }) {
 
   const number = (field, label, props) => (
     <CheckedInput key={field} label={label} value={formData[field]} onChange={(e) => update(field, e.target.value)} {...props} />
+  );
+
+  const text = (field, label, props) => (
+    <Input key={field} label={label} type="text" value={formData[field]} onChange={(e) => update(field, e.target.value)} {...props} />
   );
 
   // Why Continue is off, or null when it's on
@@ -254,31 +259,31 @@ export default function OnboardingWizard({ onComplete, onSkip }) {
             <p className="text-text-muted text-sm">
               Satis uses Anthropic's Claude AI as your coach. Add your API key to get started — it's stored only on your device.
             </p>
-            <div>
-              <label className="text-sm text-text-muted block mb-1">Anthropic API Key</label>
-              <div className="relative">
-                <input
-                  type={showApiKey ? 'text' : 'password'}
-                  value={formData.apiKey}
-                  onChange={(e) => update('apiKey', e.target.value)}
-                  placeholder="sk-ant-..."
-                  autoFocus
-                  className="w-full bg-surface border border-border-strong rounded-lg px-4 py-3 pr-12 focus:outline-none focus:border-accent font-mono text-sm"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowApiKey(!showApiKey)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-text-muted"
-                >
-                  {showApiKey ? <EyeSlashIcon size={18} /> : <EyeIcon size={18} />}
-                </button>
-              </div>
+            <div className="relative">
+              <Input
+                label="Anthropic API key"
+                type={showApiKey ? 'text' : 'password'}
+                autoComplete="off"
+                value={formData.apiKey}
+                onChange={(e) => update('apiKey', e.target.value)}
+                placeholder="sk-ant-..."
+                autoFocus
+                style={{ paddingRight: 48 }}
+              />
+              <button
+                type="button"
+                onClick={() => setShowApiKey(!showApiKey)}
+                aria-label={showApiKey ? 'Hide key' : 'Show key'}
+                className="absolute right-0.5 bottom-0.5 w-11 h-11 flex items-center justify-center text-text-muted"
+              >
+                {showApiKey ? <EyeSlashIcon size={18} /> : <EyeIcon size={18} />}
+              </button>
             </div>
             <a
               href="https://console.anthropic.com/settings/keys"
               target="_blank"
               rel="noopener noreferrer"
-              className="text-sm text-accent underline"
+              className="min-h-11 inline-flex items-center text-sm text-accent underline underline-offset-2"
             >
               Get your API key from console.anthropic.com
             </a>
@@ -293,23 +298,16 @@ export default function OnboardingWizard({ onComplete, onSkip }) {
           <div className="space-y-4">
             <h2 className="text-xl">Let's get started</h2>
             <p className="text-text-muted text-sm">First, tell me a bit about yourself.</p>
-            <div>
-              <label className="text-sm text-text-muted block mb-1">Your name</label>
-              <input type="text" value={formData.name} onChange={(e) => update('name', e.target.value)}
-                placeholder="Enter your name" autoFocus
-                className="w-full bg-surface border border-border-strong rounded-lg px-4 py-3 focus:outline-none focus:border-accent" />
-            </div>
-            <div>
-              <label className="text-sm text-text-muted block mb-2">Gender</label>
+            {text('name', 'Your name', { placeholder: 'Enter your name', autoFocus: true })}
+            <div role="group" aria-labelledby="setup-gender">
+              <div id="setup-gender" className="satis-field__label">Gender</div>
               <div className="flex gap-2">
-                <button onClick={() => update('gender', 'male')}
-                  className={`flex-1 py-3 rounded-lg font-medium transition-colors ${formData.gender === 'male' ? 'bg-accent text-bg' : 'bg-surface'}`}>
-                  Male
-                </button>
-                <button onClick={() => update('gender', 'female')}
-                  className={`flex-1 py-3 rounded-lg font-medium transition-colors ${formData.gender === 'female' ? 'bg-accent text-bg' : 'bg-surface'}`}>
-                  Female
-                </button>
+                {['male', 'female'].map((gender) => (
+                  <button key={gender} type="button" aria-pressed={formData.gender === gender} onClick={() => update('gender', gender)}
+                    className={`flex-1 py-3 rounded-lg font-medium capitalize transition-colors ${formData.gender === gender ? 'bg-accent text-bg' : 'bg-surface'}`}>
+                    {gender}
+                  </button>
+                ))}
               </div>
             </div>
             {number('age', 'Age', { placeholder: 'Years', inputMode: 'numeric' })}
@@ -347,6 +345,7 @@ export default function OnboardingWizard({ onComplete, onSkip }) {
                 <button
                   key={intent}
                   type="button"
+                  aria-pressed={formData.intent === intent}
                   onClick={() => chooseIntent(intent)}
                   className={`w-full text-left p-3 rounded-lg border ${formData.intent === intent ? 'border-accent bg-accent/10' : 'border-border bg-bg'}`}
                 >
@@ -356,16 +355,11 @@ export default function OnboardingWizard({ onComplete, onSkip }) {
               ))}
             </div>
             {number('targetWeight', 'Target weight (kg, optional)', { check: checkTarget })}
+            {text('targetDate', 'Target date (optional)', { type: 'date' })}
             <div>
-              <label className="text-sm text-text-muted block mb-1">Target date</label>
-              <input type="date" value={formData.targetDate} onChange={(e) => update('targetDate', e.target.value)}
-                className="w-full bg-surface border border-border-strong rounded-lg px-4 py-3 focus:outline-none focus:border-accent" />
-            </div>
-            <div>
-              <label className="text-sm text-text-muted block mb-1">Physical limitations or injuries (optional)</label>
-              <textarea value={formData.physicalNotes} onChange={(e) => update('physicalNotes', e.target.value)}
-                placeholder="e.g. Lower back pain, bad knees..." rows={2}
-                className="w-full bg-surface border border-border-strong rounded-lg px-4 py-3 focus:outline-none focus:border-accent resize-none" />
+              <label htmlFor="setup-notes" className="satis-field__label">Injuries or limits (optional)</label>
+              <textarea id="setup-notes" value={formData.physicalNotes} onChange={(e) => update('physicalNotes', e.target.value)}
+                placeholder="e.g. Lower back pain, bad knees" rows={2} className="satis-field__input resize-none" />
             </div>
           </div>
         );
@@ -378,7 +372,7 @@ export default function OnboardingWizard({ onComplete, onSkip }) {
 
             <div className="space-y-2">
               {SCHEDULE_TYPES.map(({ value, label, desc }) => (
-                <button key={value} onClick={() => update('scheduleType', value)}
+                <button key={value} type="button" aria-pressed={formData.scheduleType === value} onClick={() => update('scheduleType', value)}
                   className={`w-full text-left p-3 rounded-lg border transition-colors ${
                     formData.scheduleType === value ? 'border-accent bg-accent/10 text-accent' : 'border-border bg-surface text-text'
                   }`}>
@@ -390,68 +384,29 @@ export default function OnboardingWizard({ onComplete, onSkip }) {
 
             {formData.scheduleType === 'rotating' && (
               <div className="space-y-3 pt-1">
-                <div className="flex gap-3">
-                  <div className="flex-1">
-                    <label className="text-sm text-text-muted block mb-1">Days on</label>
-                    <input type="number" min="1" max="14" value={formData.shiftOn}
-                      onChange={(e) => update('shiftOn', e.target.value)}
-                      className="w-full bg-surface border border-border-strong rounded-lg px-3 py-2 text-sm" />
-                  </div>
-                  <div className="flex-1">
-                    <label className="text-sm text-text-muted block mb-1">Days off</label>
-                    <input type="number" min="1" max="14" value={formData.shiftOff}
-                      onChange={(e) => update('shiftOff', e.target.value)}
-                      className="w-full bg-surface border border-border-strong rounded-lg px-3 py-2 text-sm" />
-                  </div>
-                </div>
-                <div className="flex gap-3">
-                  <div className="flex-1">
-                    <label className="text-sm text-text-muted block mb-1">On-shift label</label>
-                    <input type="text" value={formData.label0} onChange={(e) => update('label0', e.target.value)}
-                      placeholder="On" className="w-full bg-surface border border-border-strong rounded-lg px-3 py-2 text-sm" />
-                  </div>
-                  <div className="flex-1">
-                    <label className="text-sm text-text-muted block mb-1">Off-shift label</label>
-                    <input type="text" value={formData.label1} onChange={(e) => update('label1', e.target.value)}
-                      placeholder="Off" className="w-full bg-surface border border-border-strong rounded-lg px-3 py-2 text-sm" />
-                  </div>
+                <div className="grid grid-cols-2 gap-3">
+                  {number('shiftOn', 'Days on', { min: 1, max: 14 })}
+                  {number('shiftOff', 'Days off', { min: 1, max: 14 })}
+                  {text('label0', 'On-shift name', { placeholder: 'On' })}
+                  {text('label1', 'Off-shift name', { placeholder: 'Off' })}
                 </div>
               </div>
             )}
 
             {formData.scheduleType === 'alternating' && (
-              <div className="flex gap-3 pt-1">
-                <div className="flex-1">
-                  <label className="text-sm text-text-muted block mb-1">Week 1 name</label>
-                  <input type="text" value={formData.label0} onChange={(e) => update('label0', e.target.value)}
-                    placeholder="A" className="w-full bg-surface border border-border-strong rounded-lg px-3 py-2 text-sm" />
-                </div>
-                <div className="flex-1">
-                  <label className="text-sm text-text-muted block mb-1">Week 2 name</label>
-                  <input type="text" value={formData.label1} onChange={(e) => update('label1', e.target.value)}
-                    placeholder="B" className="w-full bg-surface border border-border-strong rounded-lg px-3 py-2 text-sm" />
-                </div>
+              <div className="grid grid-cols-2 gap-3 pt-1">
+                {text('label0', 'Week 1 name', { placeholder: 'A' })}
+                {text('label1', 'Week 2 name', { placeholder: 'B' })}
               </div>
             )}
 
             {formData.scheduleType === 'custom' && (
-              <div className="pt-1">
-                <label className="text-sm text-text-muted block mb-1">Number of weeks in cycle</label>
-                <input type="number" min="1" max="8" value={formData.customCycleWeeks}
-                  onChange={(e) => update('customCycleWeeks', e.target.value)}
-                  className="w-full bg-surface border border-border-strong rounded-lg px-3 py-2 text-sm" />
-              </div>
+              number('customCycleWeeks', 'Number of weeks in the cycle', { min: 1, max: 8 })
             )}
 
             {formData.scheduleType !== 'fixed' && (
               <div>
-                <label className="text-sm text-text-muted block mb-1">
-                  {formData.scheduleType === 'rotating'
-                    ? 'First day of any "on" shift'
-                    : `Monday when "${formData.label0 || 'A'}" starts`}
-                </label>
-                <input type="date" value={formData.cycleStart} onChange={(e) => update('cycleStart', e.target.value)}
-                  className="w-full bg-surface border border-border-strong rounded-lg px-4 py-3 focus:outline-none focus:border-accent" />
+                {text('cycleStart', formData.scheduleType === 'rotating' ? 'First day of any "on" shift' : `Monday when "${formData.label0 || 'A'}" starts`, { type: 'date' })}
                 {formData.cycleStart !== getNextMonday() && (
                   <button type="button" onClick={() => update('cycleStart', getNextMonday())} className="min-h-11 text-sm text-accent">
                     Use next Monday ({format(new Date(getNextMonday()), 'd MMM')})
@@ -532,8 +487,9 @@ export default function OnboardingWizard({ onComplete, onSkip }) {
         <div className="flex items-center justify-between mb-3">
           <p role="status" className="text-sm font-semibold text-text-strong">Step {step + 1} of {STEPS.length} · {STEPS[step].title}</p>
           <button
+            type="button"
             onClick={() => onSkip?.()}
-            className="text-xs text-text-muted underline underline-offset-2"
+            className="min-h-11 -my-3 shrink-0 text-xs text-text-muted underline underline-offset-2"
           >
             Restore backup instead
           </button>

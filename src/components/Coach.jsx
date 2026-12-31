@@ -767,9 +767,9 @@ export default function Coach() {
 
       {!isLoading && !setupChat && (
         <div className="shrink-0 px-4 py-2 flex gap-2 overflow-x-auto" style={{ scrollbarWidth: 'none' }}>
-          <Chip variant="prompt" className="min-h-10 shrink-0" onClick={startCheckinNow}>Goal check-in</Chip>
+          <Chip variant="prompt" className="min-h-11 shrink-0" onClick={startCheckinNow}>Goal check-in</Chip>
           {QUICK_PROMPTS.map(({ label, prompt }) => (
-            <Chip key={label} variant="prompt" className="min-h-10 shrink-0" onClick={() => handleSend(prompt)}>{label}</Chip>
+            <Chip key={label} variant="prompt" className="min-h-11 shrink-0" onClick={() => handleSend(prompt)}>{label}</Chip>
           ))}
         </div>
       )}
