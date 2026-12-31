@@ -71,3 +71,25 @@ export function weekByType(activities, todayStr) {
     .map((t) => ({ ...t, minutes: Math.round(t.minutes) }))
     .sort((a, b) => b.minutes - a.minutes);
 }
+
+// When a log was finished, in the same local form as Garmin's start times. Ones
+// added on a later day, or finished after midnight, go at the end of their own day.
+function finishedAt(log) {
+  const at = format(parseISO(log.completedAt), 'yyyy-MM-dd HH:mm:ss');
+  return at.startsWith(log.date) ? at : `${log.date} 23:59:59`;
+}
+
+const hasSets = (log) => (log.exercises ?? []).some((ex) => !ex.skipped && ex.actual?.sets?.some(Boolean));
+
+// Everything done since a date, newest first. A watch session carries the logs that
+// match it. A finished log with no watch session stands on its own (activity: null).
+export function listSessions(activities, logs, since) {
+  const recent = activities.filter((a) => a.start.slice(0, 10) >= since);
+  const done = logs.filter((log) => log.completedAt && log.date >= since && hasSets(log));
+  const matches = matchLogsToActivities(recent, done);
+  const matched = new Set([...matches.values()].flat());
+  return [
+    ...recent.map((a) => ({ id: a.id, date: a.start.slice(0, 10), at: a.start, activity: a, logs: matches.get(a.id) ?? [] })),
+    ...done.filter((log) => !matched.has(log)).map((log) => ({ id: log.id, date: log.date, at: finishedAt(log), activity: null, logs: [log] })),
+  ].sort((x, y) => y.at.localeCompare(x.at));
+}

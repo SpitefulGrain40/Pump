@@ -118,7 +118,7 @@ export default function Progress({ onNavigate }) {
   const rule = calorieRule(intent, calorieTarget);
 
   const jumps = [
-    ['Outcomes', outcomes], ['Drivers', drivers], ...(hasGarmin ? [['Garmin', garmin]] : []), ['Records', records],
+    ['Outcomes', outcomes], ['Drivers', drivers], [hasGarmin ? 'Garmin' : 'Training', garmin], ['Records', records],
   ];
 
   return (
@@ -186,7 +186,7 @@ export default function Progress({ onNavigate }) {
         />
       </section>
 
-      {hasGarmin && <section ref={garmin} className="scroll-mt-3 mt-9"><GarminProgress /></section>}
+      <section ref={garmin} className="scroll-mt-3 mt-9"><GarminProgress /></section>
 
       <section ref={records} className="scroll-mt-3 mt-9">
         <SectionHeader title="Records" question="How strong am I?">

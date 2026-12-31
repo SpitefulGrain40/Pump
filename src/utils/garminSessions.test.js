@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { matchLogsToActivities, weekByType, typeLabel } from './garminSessions';
+import { listSessions, matchLogsToActivities, weekByType, typeLabel } from './garminSessions';
 
 const act = (id, start, type = 'strength_training', durationSec = 3600) =>
   ({ id, start, type, durationSec, calories: 300 });
@@ -37,6 +37,30 @@ describe('matchLogsToActivities', () => {
     const out = matchLogsToActivities([act(1, '2026-12-09 12:00:00')],
       [log('x', '2026-12-09', null), log('y', '2026-12-08', local('2026-12-08T13:00:00'))]);
     expect(out.size).toBe(0);
+  });
+});
+
+describe('listSessions', () => {
+  const sets = [{ name: 'Squat', actual: { sets: [true], reps: [5], weight: [100] } }];
+  const done = (id, date, completedAt) => ({ ...log(id, date, completedAt), exercises: sets });
+  const summary = (list) => list.map((s) => [s.activity?.id ?? null, s.logs.map((l) => l.id)]);
+
+  it('falls back to the log when the watch has no session for it, newest first', () => {
+    const out = listSessions(
+      [act(1, '2026-12-09 12:00:00'), act(2, '2026-12-07 08:00:00', 'running')],
+      [done('a', '2026-12-09', local('2026-12-09T13:05:00')), done('b', '2026-12-08', local('2026-12-08T13:00:00'))], '2026-12-01');
+    expect(summary(out)).toEqual([[1, ['a']], [null, ['b']], [2, []]]);
+  });
+  it('works with no watch at all', () => {
+    expect(summary(listSessions([], [done('a', '2026-12-09', local('2026-12-09T13:05:00'))], '2026-12-01'))).toEqual([[null, ['a']]]);
+  });
+  it('keeps a log added later on its own day', () => {
+    const out = listSessions([act(1, '2026-12-09 08:00:00', 'running')], [done('late', '2026-12-08', local('2026-12-10T09:00:00'))], '2026-12-01');
+    expect(summary(out)).toEqual([[1, []], [null, ['late']]]);
+  });
+  it('leaves out unfinished, empty and old logs', () => {
+    expect(listSessions([], [done('x', '2026-12-09', null), log('y', '2026-12-09', local('2026-12-09T13:00:00')),
+      done('z', '2026-11-20', local('2026-11-20T13:00:00'))], '2026-12-01')).toEqual([]);
   });
 });
 
